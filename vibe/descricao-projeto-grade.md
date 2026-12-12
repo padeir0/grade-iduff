@@ -1,6 +1,6 @@
 # Grade UFF — descrição de projeto (interface e dados)
 
-Documento para uma IA implementadora. A IA recebe também `grades.tar` (código e exemplos já existentes); este texto **não** repete o conteúdo do `.tar`, só diz o que mudar nele (§4).
+Documento para uma IA implementadora. A IA trabalha no repositório `grade` (código, dados e exemplos já existentes; a árvore atual e o que mudar nela estão em §4); este texto **não** repete o conteúdo do repositório, só diz o que mudar nele.
 
 Convenções: **DEVE** = obrigatório; **DEVERIA** = padrão a seguir salvo motivo forte; **PODE / decisão livre** = a IA escolhe. Textos de UI, mensagens e comentários em pt-BR. Chaves do JSON são o contrato e estão em §3; nomes de identificadores no código são livres (siga o estilo do código existente).
 
@@ -10,7 +10,7 @@ Convenções: **DEVE** = obrigatório; **DEVERIA** = padrão a seguir salvo moti
 
 Ferramenta para o estudante da UFF **inspecionar e montar a própria grade curricular**. Um grafo interativo (nós = disciplinas, arestas = pré-requisitos) ocupa a tela inteira; um menu inferior colapsável, com abas, dá acesso às operações. Todo o estado do usuário vive num único `.json` (§3), importável, exportável e salvo automaticamente no navegador.
 
-Publicação: GitHub Pages, **100% estático**, todo o código roda no navegador (client side), inclusive a leitura das ementas (§3.10). Não há servidor nem ferramenta de dados fora do navegador: **Node é usado só para rodar os testes** (§2, §8). URLs-alvo: `padeir0.github.io/grade/` → `index.html`; `padeir0.github.io/grade/tutorial.html` → `tutorial.html`.
+Publicação: GitHub Pages, **100% estático**, todo o código roda no navegador (client side), inclusive a leitura das ementas (§3.10). Não há servidor nem ferramenta de dados fora do navegador: **Node é usado só para rodar os testes** (§2, §8). A **raiz do repositório é a raiz do site**: o `index.html` fica na raiz, ao lado de `tutorial.html`, `js/`, `css/` e `data/`. URLs-alvo: `padeir0.github.io/grade/` → `index.html`; `padeir0.github.io/grade/tutorial.html` → `tutorial.html`.
 
 ### Fases
 
@@ -30,17 +30,20 @@ O schema (§3) já contém os campos das fases 2 e 3 que forem conhecidos (`curs
 - **JavaScript puro, sem build, sem bundler, sem TypeScript.** ES modules (`<script type="module">`) carregados direto.
 - **Toda dependência externa vem de CDN** (cdnjs, jsDelivr ou unpkg), com **versão exata fixada** na URL. Nada de `npm install` para o site. O pdf.js continua em `3.11.174` via cdnjs (script clássico que expõe o global `pdfjsLib`, que o conversor recebe por parâmetro). Bibliotecas de apoio são permitidas, mas o autor acha que a lógica é simples e que **a visualização é a parte difícil**; a IA deve preferir implementação própria para grafo/roteamento/layout e só usar lib onde economizar muito (ex.: CSS de tema, balões do tutorial).
 - Navegadores **recentes** (desktop e celular). Use Pointer Events para unificar mouse e toque.
-- **Caminhos sempre relativos** a partir da raiz do repositório (o site vive em `/grade/`, não em `/`). Sem `/` inicial em URLs.
+- **Caminhos sempre relativos** a partir da raiz do repositório, que é a raiz do site (o site vive em `/grade/`, não em `/`). Sem `/` inicial em URLs. Como o GitHub Pages publica a árvore inteira, `vibe/`, `tests/` e `data/matriz-pdf/` também ficam acessíveis, mas o site **não** depende deles.
 - Para desenvolver localmente é preciso um servidor HTTP (`python3 -m http.server`), pois módulos e `fetch` não funcionam em `file://`.
 - **Testes**: só unitários, em `.js`, com `node --test` (módulo `node:test` + `node:assert`), **zero dependências**. Exigem Node ≥ 20 e um `package.json` mínimo com `"type": "module"` e `"scripts": {"test": "node --test tests/"}`. Veja §8.
 - **Separação obrigatória**: toda lógica que possa ser testada fica em módulos **sem DOM, sem imports de CDN e sem APIs de Node** (`core/`); a UI só orquestra. É isso que torna os testes possíveis.
 
-### Estrutura de arquivos sugerida (decisão livre)
+### Estrutura de arquivos
+
+As pastas `data/` (com as três subpastas abaixo) e `vibe/` já existem e são a organização do autor; o restante é **decisão livre**. Marcas `[existe]` / `[a mover]` indicam o estado atual (§4).
 
 ```
-index.html            # fino: só monta a UI (ver §7: tutorial.html é idêntico + flag)
+index.html            # NA RAIZ do repositório (= raiz do site); fino: só monta a UI (ver §7: tutorial.html é idêntico + flag)
 tutorial.html
 package.json
+.gitignore            # [existe] ignore.*
 css/                  # tema retrô (§5.9)
 js/
   main.js
@@ -54,14 +57,16 @@ js/
     viewport.js       # tela<->mundo, zoom no ponto, ajustar à tela
     aluno.js          # regras de média/VS/status
     iduff.js          # partes puras do conversor (cabeçalho, tipos, nomes)
-    ementas.js        # leitura dos .xls de ementas e preenchimento dos textos (§3.10; vem pronto)
-  pdf/iduff2json.js   # leitura do PDF via pdfjsLib (global)
-  dados.js            # fetch de data/grades/ e data/ementas/ (usa a rede, por isso fora de core/)
+    ementas.js        # leitura dos .xls de ementas e preenchimento dos textos (§3.10) [a mover de scripts/ementas.js; vem pronto]
+  pdf/iduff2json.js   # leitura do PDF via pdfjsLib (global) [a mover de scripts/iduff2json.js]
+  dados.js            # fetch de data/matriz-json/ e data/ementas/ (usa a rede, por isso fora de core/)
   ui/                 # DOM/SVG: grafo, nós, menu, popover, tutorial
-data/grades/          # index.json + um .json por curso (§4)
-data/ementas/         # index.json + os .xls de ementas do IdUFF, como exportados (§3.10)
-exemplos/             # PDFs de exemplo do IdUFF (fora do site)
+data/
+  matriz-json/        # index.json + um .json por curso (§4) [existe: 4 .json no formato antigo]
+  matriz-pdf/         # PDFs de exemplo do IdUFF [existe]; o site não os usa
+  ementas/            # .xls de ementas do IdUFF, como exportados [existe] + index.json (§3.10)
 tests/
+vibe/                 # [existe] esta descrição e o plan.md; não fazem parte do site
 ```
 
 `index.html` e `tutorial.html` **não devem duplicar markup**: o DOM é construído por JS num único módulo; os dois HTMLs diferem apenas pela flag do tutorial (§7).
@@ -229,7 +234,7 @@ Sempre a **grade completa**, com todos os campos válidos, incluindo `view` e `s
 O sistema **DEVE** entender os dois tipos de requisito, em `core/graph.js` (funções puras, **implementadas e testadas já na fase 1**, mesmo que a UI que as usa seja da fase 2):
 
 - **Pré-requisito** (`A.pre ∋ B`): A só pode ser cursada depois de B estar `concluida`, em semestre anterior.
-- **Co-requisito** (`A.co ∋ B`): A deve ser cursada **no mesmo semestre** que B ("puxadas ao mesmo tempo"). Satisfeito se B está `concluida` **ou** B é cursada no mesmo semestre que A (a segunda parte cobre também o aluno que já passou em B). A relação é **dirigida**, como nos dados do IdUFF: A declara B; B pode não declarar A. Se for mútua, vale nos dois sentidos. Nos 4 PDFs do `.tar` (conferido): todos os co-requisitos estão no **mesmo período** da disciplina que os declara, e **nenhum é recíproco** (típico: laboratório/experimental declara a teoria).
+- **Co-requisito** (`A.co ∋ B`): A deve ser cursada **no mesmo semestre** que B ("puxadas ao mesmo tempo"). Satisfeito se B está `concluida` **ou** B é cursada no mesmo semestre que A (a segunda parte cobre também o aluno que já passou em B). A relação é **dirigida**, como nos dados do IdUFF: A declara B; B pode não declarar A. Se for mútua, vale nos dois sentidos. Nos 4 PDFs de `data/matriz-pdf/` (conferido): todos os co-requisitos estão no **mesmo período** da disciplina que os declara, e **nenhum é recíproco** (típico: laboratório/experimental declara a teoria).
 - **Co não é dependência**: `co` não entra em `ancestrais`/`descendentes` (§5.5) nem conta como "trava" para o algoritmo de Previsão no sentido de ordem; é uma restrição de **mesmo semestre**.
 - **Carga horária mínima** (`A.cargaHorariaMinima = N`): A só pode ser cursada quando as disciplinas **já concluídas** somam **pelo menos N horas** (`chConcluida(grade) ≥ N`). É um requisito **global** (não aponta para disciplina específica, então não gera aresta nem destaque) e vale no início do semestre: disciplinas `cursando` ou cursadas junto **não** contam. Dados reais: 1600 h (Projeto de Monografia, Matemática), 120 h (Álgebra Linear I, Química Bacharelado), 2055 h (Monografia, Química Licenciatura).
 
@@ -241,7 +246,7 @@ Funções:
 
 ### 3.10 Ementas: de onde vêm e como `ementa`, `conteudo`, `bibBasica` e `bibComp` são preenchidos
 
-Esses quatro campos não vêm do PDF da matriz, e sim dos `.xls` de **ementas** do IdUFF (no `.tar`: `Matematica-Ementas.xls`, `Fisica-Ementas.xls`, `Quimica-Ementas.xls`). Tudo acontece **no navegador**, em `core/ementas.js`, que a IA recebe **pronto** junto com este documento (e com os testes correspondentes a escrever, §8): ela **não** o reescreve; copia para `js/core/` e implementa só o que o rodeia (carga dos arquivos e UI, abaixo). O módulo é puro (ES module, sem imports, sem DOM, sem `fetch`, sem APIs de Node) para poder ser testado com `node --test`. Não existe script offline nem passo manual: para atualizar as ementas, o autor troca os `.xls` em `data/ementas/` e faz commit.
+Esses quatro campos não vêm do PDF da matriz, e sim dos `.xls` de **ementas** do IdUFF (em `data/ementas/`: `Matematica-Ementas.xls`, `Fisica-Ementas.xls`, `Quimica-Ementas.xls`). Tudo acontece **no navegador**, em `core/ementas.js`, que **já está pronto** no repositório (hoje em `scripts/ementas.js`; os testes correspondentes ficam por escrever, §8): a IA **não** o reescreve; move-o para `js/core/` e implementa só o que o rodeia (carga dos arquivos e UI, abaixo). O módulo é puro (ES module, sem imports, sem DOM, sem `fetch`, sem APIs de Node) para poder ser testado com `node --test`. Não existe script offline nem passo manual: para atualizar as ementas, o autor troca os `.xls` em `data/ementas/` e faz commit.
 
 **O arquivo.** Apesar da extensão, cada `.xls` é um **CSV em UTF-8** (separador vírgula, cabeçalho na 1ª linha, uma disciplina por linha, sem quebras de linha dentro dos campos), com as colunas `Nome`, `Código`, `Característica`, `Ano Vigência`, `Semestre Vigência`, `Status`, `Data Desativação`, `Motivo Desativação`, `CH Teorica`, `CH Prática`, `CH Estagio`, `CH Total`, `CH Extensão`, `Ementa`, `Conteúdo Programático`, `Bibliografia Básica` e `Bibliografia Complementar`. Cada arquivo traz um único prefixo de departamento (`VMA`, `VFI`, `VQI`) e inclui disciplinas que não estão em nenhuma grade (optativas, `Tópico Variável`, `Status` = `Desativada`). Como uma grade usa códigos de mais de um departamento (`matematica.json` mistura `VMA` e `VFI`, por exemplo), o app lê **todos** os arquivos de `data/ementas/` de uma vez e liga cada linha à disciplina **só pelo código**; o nome do arquivo não importa.
 
@@ -282,7 +287,7 @@ Esses quatro campos não vêm do PDF da matriz, e sim dos `.xls` de **ementas** 
 - `aplicarEmentas` só toca nesses quatro campos (nunca em `view`, `student`, `pre`…), **não muta** a grade recebida (devolve outra; só as disciplinas alteradas são objetos novos) e é **idempotente**.
 - `lerEmentas` exige o texto decodificado como UTF-8: ignora o BOM e rejeita `U+FFFD` (o que `text()` põe no lugar de bytes inválidos, por exemplo num `.xls` binário de verdade). Lança `EmentasError` se: não há arquivos; falta alguma coluna; uma linha tem número de colunas errado; uma linha está sem código; o mesmo código aparece com conteúdos diferentes (com conteúdo igual, é aceito).
 
-Cobertura hoje: das 167 disciplinas (só obrigatórias) dos 4 `.json` do `.tar`, 155 têm linha nos `.xls`. As 12 restantes ficam com os campos vazios: `VGT00001/2` (Matemática), `VGF00001/2` (Física), `VGQ00011/12/13` (Química Bacharelado), `VLQ00001/2` e `VMD00002/3/5` (Química Licenciatura); são monografias, projetos e extensão, mais Didática, Psicologia da Educação e Organização da Educação no Brasil.
+Cobertura hoje: das 167 disciplinas (só obrigatórias) dos 4 `.json` de `data/matriz-json/` (no formato antigo, hoje), 155 têm linha nos `.xls`. As 12 restantes ficam com os campos vazios: `VGT00001/2` (Matemática), `VGF00001/2` (Física), `VGQ00011/12/13` (Química Bacharelado), `VLQ00001/2` e `VMD00002/3/5` (Química Licenciatura); são monografias, projetos e extensão, mais Didática, Psicologia da Educação e Organização da Educação no Brasil.
 
 **Qualidade dos textos do IdUFF** (o módulo **não** corrige nada disto; a UI mostra o texto como está):
 
@@ -294,13 +299,13 @@ Cobertura hoje: das 167 disciplinas (só obrigatórias) dos 4 `.json` do `.tar`,
 
 ---
 
-## 4. O que mudar no conteúdo do `.tar`
+## 4. O que mudar no repositório
 
-O `.tar` tem: `iduff2json.js` (conversor, porte do `.py` para pdf.js 3.x), `index.html` (página-ferramenta PDF→JSON), `iduff2json.py`, `test.js`, 4 PDFs de exemplo, 3 `.xls` de ementas (§3.10) e os 4 `.json` gerados (`matematica`, `fisica`, `quimica_bacharelado`, `quimica_licenciatura`). Fora do `.tar`, a IA recebe `ementas.js` (§3.10).
+O repositório tem hoje (na raiz): `data/matriz-pdf/` (4 PDFs de exemplo), `data/matriz-json/` (os 4 `.json` gerados, **no formato antigo**: `matematica`, `fisica`, `quimica_bacharelado`, `quimica_licenciatura`), `data/ementas/` (3 `.xls` de ementas, §3.10), `scripts/` (`iduff2json.js`, conversor porte do `.py` para pdf.js 3.x; `ementas.js`, pronto, §3.10; e restos: `iduff2json.py`, `test.js`, `ementas2json.py`), `vibe/` (esta descrição e `plan.md`) e `.gitignore` (`ignore.*`). Existe ainda `ignore.old/index.html` (a página-ferramenta PDF→JSON antiga), **fora do git** (ignorada pelo `.gitignore`): a IA não a versiona nem a altera. **Ainda não existem** `index.html`, `package.json`, `js/`, `css/` nem `tests/`.
 
-1. **Remover** `iduff2json.py` e `test.js` (existiam só para portar o Python; os testes do projeto são os de §8, sem comparar com outro script).
-2. **Descartar** o `index.html` atual: a página-ferramenta passa a ser a aba **Importar/Exportar** (§5.8). Reaproveitar dele só a mecânica (pdf.js por CDN + worker, drag-and-drop, `ParseError` mostrado ao usuário).
-3. **Converter `iduff2json.js` para ES module** (hoje é uma IIFE que exporta para `module.exports` ou para o global). A função continua recebendo `pdfjsLib` por parâmetro. Extrair as partes puras (cabeçalho, mapeamento de tipo, `titleCase`) para `core/iduff.js`, para teste.
+1. **Remover** `scripts/iduff2json.py` e `scripts/test.js` (existiam só para portar o Python; os testes do projeto são os de §8, sem comparar com outro script) e `scripts/ementas2json.py` (substituído por `core/ementas.js`, §3.10). Ao fim, `scripts/` deixa de existir (`iduff2json.js` e `ementas.js` vão para `js/`, itens 3 e 7).
+2. **Descartar** `ignore.old/index.html`: a página-ferramenta passa a ser a aba **Importar/Exportar** (§5.8), e o novo `index.html` nasce **na raiz**. Reaproveitar do antigo só a mecânica (pdf.js por CDN + worker, drag-and-drop, `ParseError` mostrado ao usuário).
+3. **Converter `scripts/iduff2json.js` para ES module** e movê-lo para `js/pdf/iduff2json.js` (hoje é uma IIFE que exporta para `module.exports` ou para o global). A função continua recebendo `pdfjsLib` por parâmetro. Extrair as partes puras (cabeçalho, mapeamento de tipo, `titleCase`) para `core/iduff.js`, para teste.
 4. **Nova saída**: `{ curso, grade, periodos, maximoPeriodos, disciplinas }` (§3), **sem** `view` e **sem** `student` (o app os acrescenta ao importar) e com os quatro campos de texto vazios (`ementa`, `conteudo`, `bibBasica`, `bibComp` = `""`; o PDF não os traz, §3.10):
    - Cabeçalho do PDF → raiz. Ex. (Matemática): `Curso: MATEMÁTICA(VOLTA REDONDA)`, `Enfâse: MATEMÁTICA COMPUTACIONAL`, `Currículo: 77.01.003`, `PREVISTO - 8`, `MÁXIMO - 12` ⇒ `grade "77.01.003"`, `periodos 8`, `maximoPeriodos 12`. Falha no cabeçalho ⇒ `ParseError`.
    - `curso`: a **Ênfase** quando existir (como no exemplo do autor, "Matemática Computacional"); se for `-` (ex.: Licenciatura), o **Curso** em title case com espaço antes do parêntese ("Química (Volta Redonda)"). Cursos distintos com mesmo nome se distinguem por `grade`.
@@ -309,9 +314,9 @@ O `.tar` tem: `iduff2json.js` (conversor, porte do `.py` para pdf.js 3.x), `inde
    - Requisitos (`pre` ou `co`) que apontam para disciplinas omitidas: aviso, sem quebrar.
    - **Co-requisitos são mantidos**: `co` sai **sempre**, e a opção `extras` deixa de existir como opção. A coluna **CHPre-Req** vira `cargaHorariaMinima` (inteiro; `0` se vazia), para todos os tipos.
    - Manter todas as conferências de carga horária (restritas às obrigatórias) e de requisitos (pré e co, inclusive a conferência do rótulo de período), e os `warnings` (inclusive o de co-requisito em período diferente do da disciplina).
-5. **Regenerar os 4 `.json`** em `data/grades/` com o conversor novo (mesmos nomes de arquivo) e criar `data/grades/index.json`: `[{ "arquivo": "matematica.json", "curso": "...", "grade": "..." }, …]` (site estático não lista diretórios). Como regenerar é livre, desde que sem etapa de Node (§2): o conversor é uma função de navegador e pode ser chamada por uma página local ou pelo console. Os JSONs embutidos saem com os quatro campos de texto **vazios**; quem os preenche é o app, ao carregá-los (§3.10), então não há passo de preenchimento aqui. Os PDFs podem ficar fora do site (ex.: `exemplos/`); os `.xls` **não**: ficam em `data/ementas/`.
+5. **Regenerar os 4 `.json`** em `data/matriz-json/` com o conversor novo (mesmos nomes de arquivo) e criar `data/matriz-json/index.json`: `[{ "arquivo": "matematica.json", "curso": "...", "grade": "..." }, …]` (site estático não lista diretórios). Como regenerar é livre, desde que sem etapa de Node (§2): o conversor é uma função de navegador e pode ser chamada por uma página local ou pelo console. Os JSONs embutidos saem com os quatro campos de texto **vazios**; quem os preenche é o app, ao carregá-los (§3.10), então não há passo de preenchimento aqui. Os PDFs ficam em `data/matriz-pdf/` (o site não os usa); os `.xls` ficam em `data/ementas/`.
 6. Os JSONs embutidos **não** precisam de `view` nem `student`: o layout automático os posiciona ao serem escolhidos.
-7. **Adicionar** `core/ementas.js` (recebido pronto, §3.10) e mover os 3 `.xls` para `data/ementas/`, criando `data/ementas/index.json` com os nomes.
+7. **Mover** `scripts/ementas.js` para `js/core/ementas.js` (já pronto, §3.10; `git mv`) e criar `data/ementas/index.json` com os nomes dos 3 `.xls` (que já estão em `data/ementas/`).
 
 ---
 
@@ -414,7 +419,7 @@ Roda: ao importar/converter uma grade sem posições, e no botão **Reorganizar*
 | **Editar** | arrastar nós, ponto de contato e quinas; clicar aresta para criar quina; popover de edição; checkbox de concluída; desfazer/refazer; Reorganizar |
 | **Optativas** | só pan/zoom; lista lateral/da aba para trazer disciplinas ao grafo |
 
-- Aba **Importar/Exportar**: (1) **Grades embutidas**: lista lida de `data/grades/index.json` (curso + grade); escolher uma carrega-a (com confirmação se já houver grade) e preenche as ementas (§3.10). (2) **Importar arquivo**: aceita `.json` **ou** `.pdf` da Matriz Curricular do IdUFF (detectar pelo conteúdo/extensão), também por arrastar-e-soltar. PDF ⇒ conversão (§4) ⇒ ementas (§3.10) ⇒ layout ⇒ grafo aberto. Mostrar `warnings` do conversor e `ParseError` em caixa de mensagem. (3) **Exportar JSON** (download; opcional "Copiar JSON"). (4) **Limpar tudo** (com confirmação; apaga `grade:v1`). (5) **Atualizar ementas**: busca `data/ementas/` e aplica à grade carregada (§3.10), mostrando o resumo e os avisos; desabilitado sem grade. Substituir uma grade zera o histórico. Limite razoável de tamanho de arquivo (ex. 5 MB).
+- Aba **Importar/Exportar**: (1) **Grades embutidas**: lista lida de `data/matriz-json/index.json` (curso + grade); escolher uma carrega-a (com confirmação se já houver grade) e preenche as ementas (§3.10). (2) **Importar arquivo**: aceita `.json` **ou** `.pdf` da Matriz Curricular do IdUFF (detectar pelo conteúdo/extensão), também por arrastar-e-soltar. PDF ⇒ conversão (§4) ⇒ ementas (§3.10) ⇒ layout ⇒ grafo aberto. Mostrar `warnings` do conversor e `ParseError` em caixa de mensagem. (3) **Exportar JSON** (download; opcional "Copiar JSON"). (4) **Limpar tudo** (com confirmação; apaga `grade:v1`). (5) **Atualizar ementas**: busca `data/ementas/` e aplica à grade carregada (§3.10), mostrando o resumo e os avisos; desabilitado sem grade. Substituir uma grade zera o histórico. Limite razoável de tamanho de arquivo (ex. 5 MB).
 - Aba **Optativas**: lista as disciplinas com `noGrafo = false`, em seções **Optativas**, **Eletivas** e **Removidas do grafo** (obrigatórias que o usuário tirou). Nome, código, CH. Trazer ao grafo: **arrastar** (mouse) para o grafo, ou **tocar** no item ("Adicionar ao grafo", que serve também no celular). Entra no histórico.
 
 ### 5.9 Estética
@@ -447,7 +452,7 @@ A maioria dos alunos usa só celular. Mapeamento: **botão esquerdo = toque simp
 - Controles: botões **← Voltar** e **Avançar →**, teclas `ArrowLeft`/`ArrowRight`, **Pular** e `Esc`, e indicador **"n/N"**. No primeiro passo, "Voltar" fica desabilitado; no último, "Avançar" vira **Concluir**. **Concluir, Pular e Esc redirecionam para `index.html`** (caminho relativo).
 - Os passos são **dados** (lista de `{ alvo, texto, antes?() }`), não código espalhado; adicionar um passo = adicionar um item. `antes` pode abrir o menu, trocar de aba e carregar a grade de exemplo. Cada passo deve ser **idempotente**, para "Voltar" restaurar o estado certo.
 - **Não toca no estado do usuário**: persistência em memória (§3.8); nunca lê nem grava `grade:v1`.
-- Começa como a primeira visita (vazio); um passo na aba Importar/Exportar **importa a grade embutida de Matemática** (de `data/grades/`); os passos seguintes explicam o grafo, pan/zoom, ajustar à tela, Visualizar, Editar (arrastar nós, checkbox, popover, quinas, ponto de contato, remover, desfazer) e Optativas. A UI fica **não interativa** durante o tutorial (camada sobre a página; um "recorte"/destaque do alvo é opcional).
+- Começa como a primeira visita (vazio); um passo na aba Importar/Exportar **importa a grade embutida de Matemática** (de `data/matriz-json/`); os passos seguintes explicam o grafo, pan/zoom, ajustar à tela, Visualizar, Editar (arrastar nós, checkbox, popover, quinas, ponto de contato, remover, desfazer) e Optativas. A UI fica **não interativa** durante o tutorial (camada sobre a página; um "recorte"/destaque do alvo é opcional).
 - Balões se reposicionam em redimensionamento e quando o menu muda de altura; se o alvo estiver fora da tela, centralizar.
 - A UI principal tem o ícone **`?`** na mini-barra (§5.1), que leva a `tutorial.html`.
 - Lib permitida (ex.: Driver.js por CDN, versão fixa) se atender ao tema e aos controles acima; senão, implementação própria.
@@ -489,7 +494,7 @@ Roda um algoritmo no grafo (conta quantas matérias cada matéria trava) e monta
 ## 10. Critérios de aceite da Fase 1
 
 - Abrir sem dados mostra grafo vazio e menu; escolher "Matemática" nas grades embutidas desenha o grafo em colunas por período, com arestas H/V de quinas de 90°, ajustado à tela.
-- Enviar um dos PDFs do `.tar` produz um JSON do novo schema (com optativas), valida, e abre o grafo.
+- Enviar um dos PDFs de `data/matriz-pdf/` produz um JSON do novo schema (com optativas), valida, e abre o grafo.
 - Recarregar a página restaura exatamente o último estado, incluindo posições, quinas, faces e dados do aluno; exportar e reimportar o JSON reproduz o mesmo estado.
 - No modo Editar: mover nós; criar, arrastar e remover quinas (botão direito/toque longo); trocar a face de um ponto de contato; marcar concluída pelo checkbox; editar média/VS/dificuldade/cor com validação no "Salvar"; remover nó (vai para a aba Optativas e volta); `Ctrl+Z`/`Ctrl+Shift+Z` e os botões.
 - No modo Visualizar: clicar num nó destaca pré-requisitos (azul) e dependentes (vermelho) e mostra ementa, conteúdo programático e bibliografias (quando existirem).
