@@ -12,10 +12,10 @@
 // lê `pre`, `co`, `cargaHoraria`, `cargaHorariaMinima` e `student.concluida`.
 //
 // Por que o módulo é tolerante em vez de lançar erro: quem rejeita uma grade
-// ruim é o `validarGrade`, que usa `encontrarCicloPre` e `coIncompativeis`
-// daqui. Essas funções precisam rodar justamente sobre grades erradas. Por isso
-// referência a código inexistente é ignorada, campo ausente vale "vazio" ou
-// zero, e nenhuma função entra em laço com um ciclo.
+// ruim é o `validarGrade`, que usa `encontrarCicloPre`, `coIncompativeis` e
+// `encontrarCicloMisto` daqui. Essas funções precisam rodar justamente sobre
+// grades erradas. Por isso referência a código inexistente é ignorada, campo
+// ausente vale "vazio" ou zero, e nenhuma função entra em laço com um ciclo.
 
 // ---------- leitura da grade ----------
 
@@ -292,4 +292,136 @@ export function coIncompativeis(grade) {
     }
   }
   return casos;
+}
+
+// ---------- ciclo misto (pre + co): a regra geral da grade impossível ----------
+
+// Os dois detectores acima cobrem os casos que a spec nomeia, mas há um terceiro:
+// A co B, B co C, C pre A. Não há ciclo só de `pre` e nenhum `co` direto bate com
+// um ancestral, e mesmo assim A, B e C jamais ficam disponíveis (Apêndice A.5 do
+// plano; conferido rodando `disponiveis`).
+//
+// A regra geral sai de ver `pre` e `co` como desigualdades entre semestres. Se
+// A.pre ∋ B, B precisa vir num semestre ESTRITAMENTE anterior ao de A. Se
+// A.co ∋ B, B precisa vir no MESMO semestre ou antes. As duas desigualdades,
+// juntas, têm solução se, e somente se, nenhum ciclo do grafo `pre ∪ co` contém
+// uma aresta `pre`: dar a volta num ciclo faria um semestre ser estritamente
+// menor que ele mesmo. Ciclo só de `co` (co mútuo, por exemplo) é legítimo,
+// porque `≤` volta ao ponto de partida sem contradição.
+//
+// Isto contém as outras duas regras (ciclo em `pre` é um ciclo com arestas `pre`;
+// "A co B com A ancestral de B" é um ciclo com um `co` e uma cadeia de `pre`),
+// que continuam existindo porque dão mensagens mais específicas.
+
+// Componentes fortemente conexos (Tarjan), com pilha explícita pelo mesmo motivo
+// de `encontrarCicloPre`: a função roda sobre JSON importado e uma cadeia de
+// milhares de disciplinas estouraria a pilha de chamadas. Devolve um Map
+// código → número do componente; dois códigos com o mesmo número estão num
+// ciclo comum. `saidas` mapeia código → lista de arestas `{ de, para, tipo }`.
+function componentesConexos(codigos, saidas) {
+  const indice = new Map();     // ordem de descoberta
+  const baixo = new Map();      // menor índice alcançável pelo que está abaixo
+  const pilha = [];             // nós descobertos e ainda sem componente
+  const naPilha = new Set();
+  const componente = new Map();
+  let proximoIndice = 0;
+  let proximoComponente = 0;
+
+  const descobrir = (codigo) => {
+    indice.set(codigo, proximoIndice);
+    baixo.set(codigo, proximoIndice);
+    proximoIndice++;
+    pilha.push(codigo);
+    naPilha.add(codigo);
+  };
+
+  for (const raiz of codigos) {
+    if (indice.has(raiz)) continue;
+    descobrir(raiz);
+    const chamadas = [[raiz, 0]]; // [nó, posição da próxima aresta a seguir]
+    while (chamadas.length > 0) {
+      const quadro = chamadas[chamadas.length - 1];
+      const [v] = quadro;
+      const arestas = saidas.get(v);
+      if (quadro[1] < arestas.length) {
+        const w = arestas[quadro[1]++].para;
+        if (!indice.has(w)) {
+          descobrir(w);
+          chamadas.push([w, 0]);
+        } else if (naPilha.has(w)) {
+          baixo.set(v, Math.min(baixo.get(v), indice.get(w)));
+        }
+        continue;
+      }
+      // Acabaram as arestas de v: devolve o `baixo` ao pai e, se v é a raiz de
+      // um componente, tira o componente inteiro da pilha.
+      chamadas.pop();
+      if (chamadas.length > 0) {
+        const pai = chamadas[chamadas.length - 1][0];
+        baixo.set(pai, Math.min(baixo.get(pai), baixo.get(v)));
+      }
+      if (baixo.get(v) !== indice.get(v)) continue;
+      let w;
+      do {
+        w = pilha.pop();
+        naPilha.delete(w);
+        componente.set(w, proximoComponente);
+      } while (w !== v);
+      proximoComponente++;
+    }
+  }
+  return componente;
+}
+
+// O caminho mais curto, como lista de arestas, de `de` até `ate` (lista vazia se
+// forem o mesmo nó), ou `null`. Em largura para a mensagem sair a mais curta.
+function caminhoMisto(de, ate, saidas) {
+  if (de === ate) return [];
+  const chegouPor = new Map([[de, null]]); // código → aresta que levou a ele
+  for (const codigo of chegouPor.keys()) { // o Map também cresce durante o laço
+    for (const aresta of saidas.get(codigo)) {
+      if (chegouPor.has(aresta.para)) continue;
+      chegouPor.set(aresta.para, aresta);
+      if (aresta.para !== ate) continue;
+      const caminho = [];
+      for (let a = aresta; a !== null; a = chegouPor.get(a.de)) caminho.unshift(a);
+      return caminho;
+    }
+  }
+  return null;
+}
+
+// Devolve um ciclo impossível, como lista de arestas `{ de, para, tipo }` em
+// ordem (o `para` de cada uma é o `de` da seguinte, e a última volta à primeira),
+// ou `null` se a grade for realizável. `tipo` é "pre" ou "co", e `de` é quem
+// declara o requisito sobre `para`. O ciclo sempre tem ao menos uma aresta "pre".
+//
+// Por que componentes conexos em vez de uma busca por ciclo: a pergunta é "alguma
+// aresta `pre` fecha um ciclo?", e uma aresta u→v fecha ciclo se, e somente se,
+// u e v estão no mesmo componente. Isso custa uma passada linear no grafo todo.
+// Testar a alcançabilidade de v até u para cada aresta `pre` custaria uma busca
+// por aresta, o que explode em arquivos grandes e mal-intencionados.
+//
+// Só um ciclo é devolvido (o da primeira aresta `pre` problemática, na ordem das
+// chaves da grade, completado pelo caminho mais curto de volta), pelo mesmo
+// motivo de `encontrarCicloPre`: a mensagem fatal precisa de um caso concreto, e
+// a ordem das chaves torna a escolha determinística.
+export function encontrarCicloMisto(grade) {
+  const { disciplinas } = grade;
+  const codigos = Object.keys(disciplinas);
+  const saidas = new Map(codigos.map((de) => [de, [
+    ...requisitos(de, "pre", disciplinas).map((para) => ({ de, para, tipo: "pre" })),
+    ...requisitos(de, "co", disciplinas).map((para) => ({ de, para, tipo: "co" })),
+  ]]));
+  const componente = componentesConexos(codigos, saidas);
+
+  for (const de of codigos) {
+    for (const aresta of saidas.get(de)) {
+      if (aresta.tipo !== "pre") continue;
+      if (componente.get(aresta.de) !== componente.get(aresta.para)) continue;
+      // Mesmo componente: existe caminho de `para` de volta a `de`.
+      return [aresta, ...caminhoMisto(aresta.para, aresta.de, saidas)];
+    }
+  }
+  return null;
 }

@@ -12,6 +12,7 @@ import {
   selecaoValida,
   encontrarCicloPre,
   coIncompativeis,
+  encontrarCicloMisto,
 } from "../../js/core/graph.js";
 
 // ---------- fixtures ----------
@@ -286,6 +287,94 @@ test("coIncompativeis: co mútuo e B ancestral de A são aceitos", () => {
   assert.deepEqual(coIncompativeis(grade({ A: disc({ pre: ["B"], co: ["B"] }), B: disc() })), []);
 });
 
+// ---------- ciclo misto (pre + co) ----------
+
+// Confere que `ciclo` é de fato um ciclo da grade: cada aresta existe, uma
+// começa onde a anterior termina, a última volta à primeira e há ao menos um `pre`.
+function assertCicloValido(ciclo, g, msg = "") {
+  const d = g.disciplinas;
+  assert.ok(ciclo.length > 0, msg);
+  ciclo.forEach((a, i) => {
+    assert.ok(d[a.de][a.tipo].includes(a.para), `${msg}: aresta inexistente ${JSON.stringify(a)}`);
+    assert.equal(a.para, ciclo[(i + 1) % ciclo.length].de, `${msg}: ciclo não fecha`);
+  });
+  assert.ok(ciclo.some((a) => a.tipo === "pre"), `${msg}: sem aresta pre`);
+}
+
+test("encontrarCicloMisto: grades realizáveis devolvem null (co mútuo, ciclo só de co, co + pre fora do ciclo)", () => {
+  assert.equal(encontrarCicloMisto(grade({})), null);
+  assert.equal(encontrarCicloMisto(CADEIA), null);
+  assert.equal(encontrarCicloMisto(DIAMANTE), null);
+  assert.equal(encontrarCicloMisto(grade({ A: disc({ co: ["B"] }), B: disc({ co: ["A"] }) })), null);
+  assert.equal(encontrarCicloMisto(grade({
+    A: disc({ co: ["B"] }), B: disc({ co: ["C"] }), C: disc({ co: ["A"] }),
+  })), null);
+  assert.equal(encontrarCicloMisto(grade({ A: disc({ co: ["A"] }) })), null); // co para si mesma não contradiz nada
+  // um pre que SAI de um ciclo de co não fecha ciclo
+  assert.equal(encontrarCicloMisto(grade({
+    A: disc({ pre: ["B"] }), B: disc({ co: ["C"] }), C: disc({ co: ["B"] }),
+  })), null);
+  // pre e co para o mesmo alvo, sem volta
+  assert.equal(encontrarCicloMisto(grade({ A: disc({ pre: ["B"], co: ["B"] }), B: disc() })), null);
+});
+
+test("encontrarCicloMisto: os casos que as duas regras da spec não pegam (Apêndice A.5)", () => {
+  const g = grade({ A: disc({ co: ["B"] }), B: disc({ co: ["C"] }), C: disc({ pre: ["A"] }) });
+  // as regras da spec, de fato, deixam passar
+  assert.equal(encontrarCicloPre(g), null);
+  assert.deepEqual(coIncompativeis(g), []);
+  assert.deepEqual(encontrarCicloMisto(g), [
+    { de: "C", para: "A", tipo: "pre" },
+    { de: "A", para: "B", tipo: "co" },
+    { de: "B", para: "C", tipo: "co" },
+  ]);
+  const h = grade({ X: disc({ pre: ["Y"] }), Y: disc({ co: ["Z"] }), Z: disc({ co: ["X"] }) });
+  assertCicloValido(encontrarCicloMisto(h), h);
+  // e `disponiveis` confirma que são grades mortas
+  assert.equal(disponiveis(g).size, 0);
+  assert.equal(disponiveis(h).size, 0);
+});
+
+test("encontrarCicloMisto: ciclo só de pre, auto-referência em pre, e o caso direto da spec também são devolvidos", () => {
+  const g = grade({ A: disc({ pre: ["B"] }), B: disc({ pre: ["C"] }), C: disc({ pre: ["A"] }) });
+  assertCicloValido(encontrarCicloMisto(g), g);
+  assert.deepEqual(encontrarCicloMisto(grade({ A: disc({ pre: ["A"] }) })), [{ de: "A", para: "A", tipo: "pre" }]);
+  const direto = grade({ A: disc({ co: ["B"] }), B: disc({ pre: ["A"] }) });
+  assertCicloValido(encontrarCicloMisto(direto), direto);
+});
+
+test("encontrarCicloMisto: a volta é o caminho mais curto, e a escolha é determinística", () => {
+  const g = grade({
+    X: disc({ pre: ["Y"] }),
+    Y: disc({ co: ["Z", "X"] }), // atalho Y → X
+    Z: disc({ co: ["W"] }),
+    W: disc({ co: ["X"] }),
+  });
+  assert.deepEqual(encontrarCicloMisto(g), [
+    { de: "X", para: "Y", tipo: "pre" },
+    { de: "Y", para: "X", tipo: "co" },
+  ]);
+  assert.deepEqual(encontrarCicloMisto(g), encontrarCicloMisto(g));
+});
+
+test("encontrarCicloMisto: referências inexistentes são ignoradas", () => {
+  assert.equal(encontrarCicloMisto(grade({ A: disc({ pre: ["FANTASMA"], co: ["OUTRA"] }) })), null);
+});
+
+test("encontrarCicloMisto: cadeias muito longas não estouram a pilha", () => {
+  const n = 50000;
+  const pre = {};
+  for (let i = 0; i < n; i++) pre[`D${i}`] = disc({ pre: i + 1 < n ? [`D${i + 1}`] : [] });
+  assert.equal(encontrarCicloMisto(grade(pre)), null);
+
+  const co = {};
+  for (let i = 0; i < n; i++) co[`D${i}`] = disc({ co: i + 1 < n ? [`D${i + 1}`] : [] });
+  co[`D${n - 1}`] = disc({ pre: ["D0"] }); // fecha o anel com um único pre
+  const ciclo = encontrarCicloMisto(grade(co));
+  assert.equal(ciclo.length, n);
+  assert.deepEqual(ciclo[0], { de: `D${n - 1}`, para: "D0", tipo: "pre" });
+});
+
 // ---------- pureza ----------
 
 test("nenhuma função altera a grade nem a seleção recebidas", () => {
@@ -301,6 +390,7 @@ test("nenhuma função altera a grade nem a seleção recebidas", () => {
   fechamentoCo(selecao, g, { removeu: "C" });
   encontrarCicloPre(g);
   coIncompativeis(g);
+  encontrarCicloMisto(g);
   igual(selecao, ["A", "B", "C"]);
 });
 
@@ -377,4 +467,47 @@ test("oráculo: disponiveis e fechamentoCo contra a enumeração de todos os sub
       assert.ok(dentro.every((c) => fora.includes(c)), msg);
     }
   }
+});
+
+// Oráculo do ciclo misto, independente do algoritmo do módulo: pre significa
+// "semestre estritamente anterior" e co, "mesmo semestre ou anterior". A grade é
+// realizável se existe alguma atribuição de semestres que satisfaz tudo. Para n
+// nós bastam semestres de 0 a n-1 (o maior encadeamento de `pre` tem n-1 elos).
+function realizavel(d) {
+  const codigos = Object.keys(d);
+  const n = codigos.length;
+  const semestre = new Array(n).fill(0);
+  const indice = new Map(codigos.map((c, i) => [c, i]));
+  const ok = () => codigos.every((c, i) =>
+    d[c].pre.every((p) => semestre[indice.get(p)] < semestre[i])
+    && d[c].co.every((p) => semestre[indice.get(p)] <= semestre[i]));
+  const tentar = (i) => {
+    if (i === n) return ok();
+    for (let s = 0; s < n; s++) {
+      semestre[i] = s;
+      if (tentar(i + 1)) return true;
+    }
+    return false;
+  };
+  return tentar(0);
+}
+
+test("oráculo: encontrarCicloMisto devolve null exatamente quando existe atribuição de semestres (3000 grafos)", () => {
+  const rnd = prng(1212);
+  let inviaveis = 0;
+  for (let caso = 0; caso < 3000; caso++) {
+    const codigos = "ABCDE".slice(0, 1 + Math.floor(rnd() * 5)).split("");
+    const sortear = (eu, p) => codigos.filter((c) => c !== eu && rnd() < p);
+    const g = grade(Object.fromEntries(codigos.map((c) => [c, disc({
+      pre: sortear(c, 0.18), co: sortear(c, 0.25),
+    })])));
+    const msg = `caso ${caso}: ${JSON.stringify(g)}`;
+    const ciclo = encontrarCicloMisto(g);
+    assert.equal(ciclo === null, realizavel(g.disciplinas), msg);
+    if (ciclo) {
+      inviaveis++;
+      assertCicloValido(ciclo, g, msg);
+    }
+  }
+  assert.ok(inviaveis > 300, `o sorteio precisa produzir grades impossíveis (${inviaveis})`);
 });
