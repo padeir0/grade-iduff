@@ -1,0 +1,22 @@
+[
+  {
+    "arquivo": "matematica.json",
+    "curso": "Matemática Computacional",
+    "grade": "77.01.003"
+  },
+  {
+    "arquivo": "fisica.json",
+    "curso": "Física Computacional",
+    "grade": "76.01.003"
+  },
+  {
+    "arquivo": "quimica_bacharelado.json",
+    "curso": "Química Tecnológica",
+    "grade": "78.01.002"
+  },
+  {
+    "arquivo": "quimica_licenciatura.json",
+    "curso": "Química (Volta Redonda)",
+    "grade": "78.02.005"
+  }
+]

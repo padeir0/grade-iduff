@@ -28,8 +28,10 @@ O `npm test` roda `node --test` sem argumento, que descobre todos os arquivos `*
 ## Estrutura
 
 - `js/core/`: lógica pura (sem DOM, sem CDN, sem APIs de Node), testada em `tests/`
+- `js/pdf/`: leitura do PDF do IdUFF (`iduff2json.js`); recebe o `pdfjsLib` por parâmetro e usa `js/core/iduff.js` para tudo que tem regra
 - `data/matriz-pdf/`: PDFs de exemplo do IdUFF (o site não os usa)
-- `data/matriz-json/`: grades convertidas
+- `data/matriz-json/`: grades convertidas (geradas dos PDFs; ver `vibe-scratch/`) e `index.json` com a lista
 - `data/ementas/`: `.xls` de ementas do IdUFF (na verdade CSV em UTF-8) e `index.json` com a lista
 - `tests/`: testes unitários (`node:test`)
 - `vibe/`: descrição do projeto e plano de implementação; não fazem parte do site
+- `vibe-scratch/`: scripts de apoio (regenerar `data/matriz-json/` com Node, conferir no navegador); não fazem parte do site

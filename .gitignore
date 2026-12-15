@@ -1,1 +1,3 @@
 ignore.*
+vibe-scratch/node_modules/
+vibe-scratch/package-lock.json

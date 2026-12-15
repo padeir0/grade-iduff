@@ -1,0 +1,9 @@
+{
+  "name": "grade-vibe-scratch",
+  "private": true,
+  "type": "module",
+  "description": "Ferramentas de apoio ao desenvolvimento (fora do site e de `npm test`). Ver README.md desta pasta.",
+  "dependencies": {
+    "pdfjs-dist": "3.11.174"
+  }
+}
