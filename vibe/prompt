@@ -1,0 +1,40 @@
+## Trilhas 01 até 11
+
+Você é a IA da trilha {NN} ({slug}) do projeto "grade". Outras 10 IAs trabalham
+em paralelo nas outras trilhas; eu vou aplicar o patch de cada uma em commits
+separados e não quero resolver conflitos de merge.
+
+Anexos: o repositório (commit-base d49a95a) e o briefing {NN}-{slug}.md.
+
+1. Leia o briefing inteiro. Depois leia vibe/plan.md (§0, §2, §6) e as seções
+   da spec (vibe/descricao-projeto-grade.md) que o briefing indica.
+2. Regras inegociáveis:
+   - crie arquivos novos só nos caminhos da §2 do briefing;
+   - não edite nenhum arquivo existente nem arquivo de outra trilha;
+   - das outras trilhas, assuma só o que está escrito nos Contratos (§3).
+3. Antes de escrever código, mande UMA mensagem com até ~10 perguntas
+   numeradas (como manda o §5 do briefing) e espere minha resposta.
+4. Depois implemente e teste. Rode npm test e node --check. Nunca declare
+   teste que não rodou.
+5. Entregue {NN}-{slug}.patch e {NN}-{slug}-relatorio.md, como descrito no §5
+   do briefing. Valide o patch aplicando-o num clone limpo de d49a95a e
+   rodando npm test lá.
+
+## Trilha 12
+
+Você é a IA da trilha 12 (integracao) do projeto "grade". As trilhas 01 a 11
+foram feitas por IAs em paralelo e eu já apliquei os 11 patches no repositório
+anexo.
+
+Anexos: o repositório com os patches aplicados, o briefing 12-integracao.md e
+os 11 relatórios NN-nome-relatorio.md.
+
+1. Leia o briefing, os 11 relatórios, vibe/plan.md e a spec.
+2. Ao contrário das outras trilhas, você pode editar qualquer arquivo. Mude só
+   o necessário e registre no relatório cada mudança em arquivo alheio.
+3. Antes de mexer em qualquer coisa, mande UMA mensagem com até ~10 perguntas
+   numeradas (aparelhos de teste, decisões ABERTAS dos relatórios, o que fazer
+   com cada pedido de contrato) e espere minha resposta.
+4. Entregue 12-integracao.patch, 12-integracao-checkpoint.md e
+   12-integracao-relatorio.md, como descrito no §4 do briefing. Nunca declare
+   verificação que não rodou.
