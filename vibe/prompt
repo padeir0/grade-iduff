@@ -4,7 +4,7 @@ Você é a IA da trilha {NN} ({slug}) do projeto "grade". Outras 10 IAs trabalha
 em paralelo nas outras trilhas; eu vou aplicar o patch de cada uma em commits
 separados e não quero resolver conflitos de merge.
 
-Anexos: o repositório (commit-base d49a95a) e o briefing {NN}-{slug}.md.
+Anexos: o repositório (commit-base 8fb23c9) e o briefing {NN}-{slug}.md.
 
 1. Leia o briefing inteiro. Depois leia vibe/plan.md (§0, §2, §6) e as seções
    da spec (vibe/descricao-projeto-grade.md) que o briefing indica.
@@ -17,7 +17,7 @@ Anexos: o repositório (commit-base d49a95a) e o briefing {NN}-{slug}.md.
 4. Depois implemente e teste. Rode npm test e node --check. Nunca declare
    teste que não rodou.
 5. Entregue {NN}-{slug}.patch e {NN}-{slug}-relatorio.md, como descrito no §5
-   do briefing. Valide o patch aplicando-o num clone limpo de d49a95a e
+   do briefing. Valide o patch aplicando-o num clone limpo de 8fb23c9 e
    rodando npm test lá.
 
 ## Trilha 12
