@@ -1,10 +1,10 @@
 ## Trilhas 01 até 11
 
-Você é a IA da trilha {NN} ({slug}) do projeto "grade". Outras 10 IAs trabalham
+Você é a IA da trilha 04 (utilitarios) do projeto "grade". Outras 10 IAs trabalham
 em paralelo nas outras trilhas; eu vou aplicar o patch de cada uma em commits
 separados e não quero resolver conflitos de merge.
 
-Anexos: o repositório (commit-base 8fb23c9) e o briefing {NN}-{slug}.md.
+Anexos: o repositório (commit-base 8fb23c9) e o briefing 04-utilitarios.md.
 
 1. Leia o briefing inteiro. Depois leia vibe/plan.md (§0, §2, §6) e as seções
    da spec (vibe/descricao-projeto-grade.md) que o briefing indica.
@@ -12,11 +12,11 @@ Anexos: o repositório (commit-base 8fb23c9) e o briefing {NN}-{slug}.md.
    - crie arquivos novos só nos caminhos da §2 do briefing;
    - não edite nenhum arquivo existente nem arquivo de outra trilha;
    - das outras trilhas, assuma só o que está escrito nos Contratos (§3).
-3. Antes de escrever código, mande UMA mensagem com até ~10 perguntas
+3. Antes de escrever código, mande UMA mensagem com até ~5 perguntas
    numeradas (como manda o §5 do briefing) e espere minha resposta.
 4. Depois implemente e teste. Rode npm test e node --check. Nunca declare
    teste que não rodou.
-5. Entregue {NN}-{slug}.patch e {NN}-{slug}-relatorio.md, como descrito no §5
+5. Entregue 04-utilitarios.patch e 04-utilitarios-relatorio.md, como descrito no §5
    do briefing. Valide o patch aplicando-o num clone limpo de 8fb23c9 e
    rodando npm test lá.
 
