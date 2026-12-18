@@ -1,0 +1,483 @@
+// ui/grafo.js
+// O renderizador do grafo (trilha 05, spec §5.1–§5.5, §5.11): nós HTML e uma
+// camada SVG de arestas dentro de um contêiner com `transform` (pan/zoom), mais
+// o tratamento de ponteiros. Assina `estado.aoMudar` e redesenha sozinho.
+//
+// O que decide o QUÊ desenhar e o que fazer com cada ponteiro está em
+// `core/apresentacao.js` e `core/apresentacao-gestos.js` (puros e testados em
+// Node). Este arquivo só liga essas decisões ao DOM, e por isso não tem teste
+// de navegador: o que se verifica aqui é `node --check`, o teste com DOM falso
+// (`tests/core/apresentacao-grafo-dom.test.js`) e a checklist manual.
+//
+// Camadas, de baixo para cima (a ordem é parte da API, o tutorial e as abas
+// dependem dela):
+//   elemento (.grafo, position: fixed; inset: 0)
+//     ├─ mundo (transform = translate + scale; --k e --k-inv)
+//     │    ├─ arestas      <svg>, espaço de mundo
+//     │    ├─ nos          <div>, um .no por disciplina no grafo
+//     │    └─ ferramentas  <div>, espaço de mundo, VAZIA: é do modo Editar
+//     └─ tela              <div>, espaço de tela (popovers); pointer-events: none
+
+import { LADO_NO, calcularRotas } from "../core/rota.js";
+import {
+  areaVisivel as areaVisivelDoViewport, ajustarATela, limitesDosCentros, mundoParaTela,
+  panear, pincar, telaParaMundo, viewportInicial, zoomarNoPonto,
+} from "../core/viewport.js";
+import { corDoTexto, corPadrao, normalizarCor } from "../core/paleta.js";
+import { passouDoLimiar } from "../core/gestos.js";
+import {
+  assinaturaDaPosicao, assinaturaDaRota, assinaturaDoConteudo, classesDaAresta, classesDoNo,
+  diferencas, fatorDaRoda, modeloDoNo, normalizarDestaque,
+} from "../core/apresentacao.js";
+import { criarGestosDoGrafo } from "../core/apresentacao-gestos.js";
+import {
+  atualizarAresta, atualizarConteudoNo, criarElementoAresta, criarElementoNo, posicionarNo,
+} from "./grafo-desenho.js";
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const SEPARADOR = "\u0002";
+const paleta = { normalizarCor, corPadrao, corDoTexto };
+
+// `documento`, `janela` e o agendador de quadros são parâmetros opcionais (o
+// contrato é só `{ estado }`): existem para o teste com DOM falso e não mudam
+// nada no navegador, onde os padrões valem.
+export function criarGrafo({
+  estado,
+  documento = globalThis.document,
+  janela = globalThis,
+  agendarQuadro = (f) => janela.requestAnimationFrame(f),
+  cancelarQuadro = (id) => janela.cancelAnimationFrame(id),
+}) {
+  // ---------- estrutura ----------
+  // O que faz o grafo FUNCIONAR (posição, transform, touch-action) vai inline,
+  // porque é parte do contrato e não pode depender de um .css que pode dar
+  // 404. O que é só APARÊNCIA (cores, tracejado, esmaecimento) fica em
+  // `css/grafo.css`.
+  const elemento = documento.createElement("div");
+  elemento.className = "grafo";
+  elemento.setAttribute("data-ui", "grafo");
+  elemento.setAttribute("data-modo", "fixo");
+  Object.assign(elemento.style, {
+    position: "fixed", inset: "0", overflow: "hidden", touchAction: "none",
+    userSelect: "none", webkitUserSelect: "none",
+  });
+
+  const absoluta = (e) => Object.assign(e.style, { position: "absolute", left: "0", top: "0" });
+
+  const mundo = documento.createElement("div");
+  mundo.className = "grafo__mundo";
+  absoluta(mundo);
+  Object.assign(mundo.style, { width: "0", height: "0", transformOrigin: "0 0" });
+
+  const camadaArestas = documento.createElementNS(SVG_NS, "svg");
+  camadaArestas.setAttribute("class", "grafo__arestas");
+  absoluta(camadaArestas);
+  // 1×1 com `overflow: visible`: as arestas ficam em coordenadas de mundo,
+  // inclusive negativas, e nada é cortado pelo tamanho do <svg>.
+  camadaArestas.setAttribute("width", "1");
+  camadaArestas.setAttribute("height", "1");
+  camadaArestas.style.overflow = "visible";
+  // O <svg> não captura ponteiro; só as áreas de clique do modo Editar (CSS).
+  camadaArestas.style.pointerEvents = "none";
+
+  const camadaNos = documento.createElement("div");
+  camadaNos.className = "grafo__nos";
+  absoluta(camadaNos);
+
+  const ferramentas = documento.createElement("div");
+  ferramentas.className = "grafo__ferramentas";
+  absoluta(ferramentas);
+
+  mundo.appendChild(camadaArestas);
+  mundo.appendChild(camadaNos);
+  mundo.appendChild(ferramentas);
+
+  const tela = documento.createElement("div");
+  tela.className = "grafo__tela";
+  Object.assign(tela.style, { position: "absolute", inset: "0", pointerEvents: "none" });
+
+  elemento.appendChild(mundo);
+  elemento.appendChild(tela);
+
+  // ---------- estado interno ----------
+  let vp = viewportInicial();
+  let margemInferior = 0;
+  let modo = null;
+  let destaque = null;
+  let rotas = new Map();
+  let pendente = null; // id do quadro agendado
+  let desenhando = false;
+  const ouvintesViewport = [];
+  const ouvintesRender = [];
+
+  const nos = new Map(); // codigo -> { partes, conteudo, posicao, classes }
+  const arestas = new Map(); // chave -> { partes, tipo, classes }
+  let assinaturasNos = new Map();
+  let assinaturasArestas = new Map();
+
+  function avisar(lista, argumento) {
+    for (const cb of [...lista]) {
+      try {
+        cb(argumento);
+      } catch (erro) {
+        // Um ouvinte com defeito não pode derrubar o desenho nem os outros.
+        janela.console?.error?.(erro);
+      }
+    }
+  }
+
+  function inscrever(lista, cb) {
+    lista.push(cb);
+    return () => {
+      const i = lista.indexOf(cb);
+      if (i >= 0) lista.splice(i, 1);
+    };
+  }
+
+  // ---------- viewport ----------
+  function tamanho() {
+    return {
+      largura: elemento.clientWidth || janela.innerWidth || 0,
+      altura: elemento.clientHeight || janela.innerHeight || 0,
+    };
+  }
+
+  function aplicarViewport() {
+    mundo.style.transform = `translate(${vp.tx}px, ${vp.ty}px) scale(${vp.k})`;
+    mundo.style.setProperty("--k", String(vp.k));
+    mundo.style.setProperty("--k-inv", String(1 / vp.k));
+  }
+
+  function definirViewport(novo) {
+    vp = novo;
+    aplicarViewport();
+    avisar(ouvintesViewport, { ...vp });
+  }
+
+  // ---------- desenho ----------
+  function trocarClasses(entrada, novas) {
+    const antigas = entrada.classes;
+    for (const c of antigas) if (!novas.includes(c)) entrada.partes.raiz.classList.remove(c);
+    for (const c of novas) if (!antigas.includes(c)) entrada.partes.raiz.classList.add(c);
+    entrada.classes = novas;
+  }
+
+  function aplicarDestaque() {
+    for (const [codigo, entrada] of nos) trocarClasses(entrada, classesDoNo(codigo, destaque));
+    for (const [chave, entrada] of arestas) {
+      const rota = rotas.get(chave);
+      trocarClasses(entrada, rota ? classesDaAresta(rota, destaque) : []);
+    }
+  }
+
+  function desenharNos(grade) {
+    const modelos = new Map();
+    if (grade) {
+      for (const [codigo, disciplina] of Object.entries(grade.disciplinas ?? {})) {
+        const m = modeloDoNo(codigo, disciplina, paleta);
+        if (m) modelos.set(codigo, m);
+      }
+    }
+    const assinaturas = new Map();
+    for (const [codigo, m] of modelos) {
+      assinaturas.set(codigo, assinaturaDoConteudo(m) + SEPARADOR + assinaturaDaPosicao(m));
+    }
+    const { novos, mudados, removidos } = diferencas(assinaturasNos, assinaturas);
+    for (const codigo of removidos) {
+      camadaNos.removeChild(nos.get(codigo).partes.raiz);
+      nos.delete(codigo);
+    }
+    for (const codigo of novos) {
+      const m = modelos.get(codigo);
+      const partes = criarElementoNo(documento, codigo);
+      atualizarConteudoNo(documento, partes, m);
+      posicionarNo(partes, m.x, m.y);
+      camadaNos.appendChild(partes.raiz);
+      nos.set(codigo, {
+        partes, conteudo: assinaturaDoConteudo(m), posicao: assinaturaDaPosicao(m), classes: [],
+      });
+    }
+    for (const codigo of mudados) {
+      const m = modelos.get(codigo);
+      const entrada = nos.get(codigo);
+      const conteudo = assinaturaDoConteudo(m);
+      if (conteudo !== entrada.conteudo) {
+        atualizarConteudoNo(documento, entrada.partes, m);
+        entrada.conteudo = conteudo;
+      }
+      const posicao = assinaturaDaPosicao(m);
+      if (posicao !== entrada.posicao) {
+        posicionarNo(entrada.partes, m.x, m.y);
+        entrada.posicao = posicao;
+      }
+    }
+    assinaturasNos = assinaturas;
+    return modelos;
+  }
+
+  function desenharArestas(grade, modelos) {
+    let novasRotas = new Map();
+    if (grade) {
+      try {
+        novasRotas = calcularRotas(grade);
+      } catch (erro) {
+        // Sem rotas o grafo ainda mostra os nós; o erro vai para o console.
+        janela.console?.error?.(erro);
+      }
+    }
+    rotas = novasRotas;
+    const corDoFilho = (rota) => modelos.get(rota.filho)?.cor ?? corPadrao(rota.filho);
+    const assinaturas = new Map();
+    for (const rota of rotas.values()) assinaturas.set(rota.chave, assinaturaDaRota(rota, corDoFilho(rota)));
+    const { novos, mudados, removidos } = diferencas(assinaturasArestas, assinaturas);
+    const remover = (chave) => {
+      camadaArestas.removeChild(arestas.get(chave).partes.raiz);
+      arestas.delete(chave);
+    };
+    const criar = (chave) => {
+      const rota = rotas.get(chave);
+      const partes = criarElementoAresta(documento, rota);
+      atualizarAresta(partes, rota, corDoFilho(rota));
+      camadaArestas.appendChild(partes.raiz);
+      arestas.set(chave, { partes, tipo: rota.tipo, classes: [] });
+    };
+    for (const chave of removidos) remover(chave);
+    for (const chave of novos) criar(chave);
+    for (const chave of mudados) {
+      const rota = rotas.get(chave);
+      const entrada = arestas.get(chave);
+      if (entrada.tipo !== rota.tipo) {
+        // pré <-> co muda a estrutura do elemento (a seta): recria.
+        remover(chave);
+        criar(chave);
+      } else {
+        atualizarAresta(entrada.partes, rota, corDoFilho(rota));
+      }
+    }
+    assinaturasArestas = assinaturas;
+  }
+
+  function desenharAgora() {
+    const grade = estado.grade ?? null;
+    const modelos = desenharNos(grade);
+    desenharArestas(grade, modelos);
+    // Nós e arestas novos nascem sem classes de destaque; reaplicar é barato
+    // (só troca o que de fato mudou) e só roda com destaque ativo.
+    if (destaque) aplicarDestaque();
+    return grade;
+  }
+
+  function renderizar() {
+    if (pendente !== null) {
+      cancelarQuadro(pendente);
+      pendente = null;
+    }
+    let grade;
+    desenhando = true;
+    try {
+      grade = desenharAgora();
+    } finally {
+      desenhando = false;
+    }
+    avisar(ouvintesRender, { grade, rotas });
+  }
+
+  // Quem lê o resultado do desenho (rotas, elementos, retângulos) logo depois de
+  // uma mudança de estado quer o desenho já feito, não o do quadro anterior:
+  // por isso a leitura força o quadro agendado. O redesenho em lote continua
+  // valendo para quem só muda o estado (arrasto em andamento).
+  function sincronizar() {
+    if (pendente !== null && !desenhando) renderizar();
+  }
+
+  function agendarRedesenho() {
+    if (pendente !== null) return;
+    pendente = agendarQuadro(() => {
+      pendente = null;
+      renderizar();
+    });
+  }
+
+  const cancelarAssinatura = estado.aoMudar((evento) => {
+    // Falha de gravação não muda nada do que se vê.
+    if (evento.origem === "persistencia") return;
+    agendarRedesenho();
+  });
+
+  // ---------- ponteiros ----------
+  const dentro = (pai, alvo) => pai === alvo || pai.contains(alvo);
+
+  // O que está sob o ponteiro: `null` = não é do renderizador (ferramentas e
+  // tela têm dono: Editar e popovers).
+  function alvoDoEvento(ev) {
+    const alvo = ev.target;
+    if (!alvo) return { tipo: "fundo" };
+    if (dentro(ferramentas, alvo) || dentro(tela, alvo)) return null;
+    const no = alvo.closest?.('[data-ui="no"]');
+    if (no && dentro(camadaNos, no)) return { tipo: "no", codigo: no.getAttribute("data-codigo") };
+    const area = alvo.closest?.(".aresta__area");
+    if (area && dentro(camadaArestas, area)) {
+      const g = area.parentNode;
+      return { tipo: "aresta", filho: g.getAttribute("data-filho"), mae: g.getAttribute("data-mae") };
+    }
+    return { tipo: "fundo" };
+  }
+
+  // Um gancho do modo que lança não pode deixar o gesto num estado estranho:
+  // vale como "não assumiu" (ou "não fez nada") e o erro vai para o console.
+  function chamarModo(nome, ...args) {
+    const gancho = modo?.[nome];
+    if (typeof gancho !== "function") return undefined;
+    try {
+      return gancho.apply(modo, args);
+    } catch (erro) {
+      janela.console?.error?.(erro);
+      return undefined;
+    }
+  }
+
+  const gestos = criarGestosDoGrafo({
+    passouDoLimiar,
+    aoPan: (dx, dy) => definirViewport(panear(vp, dx, dy)),
+    aoPinca: (a0, b0, a1, b1) => definirViewport(pincar(vp, a0, b0, a1, b1)),
+    aoClicar: (alvo, ev) => {
+      if (alvo?.tipo === "no") chamarModo("aoClicarNo", alvo.codigo, ev);
+      // Aresta que o modo não assumiu vale como fundo: o usuário clicou no vazio.
+      else chamarModo("aoClicarFundo", ev);
+    },
+    aoPressionarModo: (alvo, ev) => {
+      if (alvo.tipo === "no") return chamarModo("aoPressionarNo", ev, alvo.codigo) === true;
+      if (alvo.tipo === "aresta") return chamarModo("aoPressionarAresta", ev, alvo.filho, alvo.mae) === true;
+      return false;
+    },
+  });
+
+  function aoPressionar(ev) {
+    // Só o botão principal (esquerdo, toque, caneta). O secundário é do Editar
+    // (quinas) e da casca (alça do menu): aqui seria pan sem querer.
+    if (ev.button !== 0) return;
+    const alvo = alvoDoEvento(ev);
+    if (alvo === null) return;
+    const dono = gestos.pressionar(ev.pointerId, ev.clientX, ev.clientY, alvo, ev);
+    if (dono === "grafo") {
+      // Capturar mantém o arrasto vivo quando o ponteiro sai do elemento. Com o
+      // modo no comando, a captura é dele (contrato).
+      try {
+        elemento.setPointerCapture?.(ev.pointerId);
+      } catch {
+        // ponteiro sintético ou já liberado: o pan funciona sem captura
+      }
+    }
+  }
+
+  elemento.addEventListener("pointerdown", aoPressionar);
+  elemento.addEventListener("pointermove", (ev) => gestos.mover(ev.pointerId, ev.clientX, ev.clientY));
+  // O modo Editar pode consumir o pointerup de seu alvo. Libera o
+  // reconhecimento na captura, antes de qualquer stopPropagation do modo.
+  elemento.addEventListener("pointerup", (ev) => {
+    if (gestos.estado === "modo") gestos.soltar(ev.pointerId, ev);
+  }, true);
+  elemento.addEventListener("pointerup", (ev) => {
+    gestos.mover(ev.pointerId, ev.clientX, ev.clientY);
+    gestos.soltar(ev.pointerId, ev);
+  });
+  elemento.addEventListener("pointercancel", (ev) => gestos.cancelar(ev.pointerId), true);
+  elemento.addEventListener("lostpointercapture", (ev) => gestos.cancelar(ev.pointerId));
+  elemento.addEventListener("wheel", (ev) => {
+    // Dentro do popover a roda rola o texto dele.
+    if (dentro(tela, ev.target)) return;
+    ev.preventDefault();
+    definirViewport(zoomarNoPonto(
+      vp, { x: ev.clientX, y: ev.clientY }, fatorDaRoda(ev.deltaY, ev.deltaMode, ev.ctrlKey),
+    ));
+  }, { passive: false });
+  elemento.addEventListener("contextmenu", (ev) => {
+    // Suprimido no grafo (o botão direito é do Editar e da alça do menu), exceto
+    // em campos de texto dos popovers: sem o menu nativo não se cola com o mouse.
+    const tag = ev.target?.tagName;
+    if (ev.target && dentro(tela, ev.target) && (tag === "INPUT" || tag === "TEXTAREA")) return;
+    ev.preventDefault();
+  });
+
+  // ---------- API ----------
+  const grafo = {
+    elemento,
+    camadas: { mundo, arestas: camadaArestas, nos: camadaNos, ferramentas, tela },
+
+    get viewport() {
+      return { ...vp };
+    },
+    aoMudarViewport: (cb) => inscrever(ouvintesViewport, cb),
+    aoRenderizar: (cb) => inscrever(ouvintesRender, cb),
+
+    get rotas() {
+      sincronizar();
+      return rotas;
+    },
+
+    ajustarATela() {
+      const grade = estado.grade;
+      const centros = [];
+      for (const d of Object.values(grade?.disciplinas ?? {})) {
+        if (d?.view?.noGrafo === true) centros.push(d.view);
+      }
+      // Sem nó posicionado, `limitesDosCentros` dá `null` e o ajuste volta ao
+      // viewport inicial (grade vazia nunca vira NaN).
+      definirViewport(ajustarATela(limitesDosCentros(centros, LADO_NO), { ...tamanho(), margemInferior }));
+    },
+
+    centralizarEm(p) {
+      const { largura, altura } = tamanho();
+      definirViewport({
+        tx: largura / 2 - p.x * vp.k,
+        ty: Math.max(0, altura - margemInferior) / 2 - p.y * vp.k,
+        k: vp.k,
+      });
+    },
+
+    definirMargemInferior(px) {
+      margemInferior = Number.isFinite(px) && px > 0 ? px : 0;
+    },
+
+    areaVisivel() {
+      return areaVisivelDoViewport(vp, { ...tamanho(), margemInferior });
+    },
+
+    telaParaMundo: (p) => telaParaMundo(vp, p),
+    mundoParaTela: (p) => mundoParaTela(vp, p),
+
+    elementoDoNo(codigo) {
+      sincronizar();
+      return nos.get(codigo)?.partes.raiz ?? null;
+    },
+
+    retanguloDoNo(codigo) {
+      return grafo.elementoDoNo(codigo)?.getBoundingClientRect() ?? null;
+    },
+
+    definirDestaque(d) {
+      destaque = normalizarDestaque(d);
+      sincronizar();
+      aplicarDestaque();
+    },
+
+    definirModo(m) {
+      modo = m ?? null;
+      elemento.setAttribute("data-modo", modo?.nome ?? "fixo");
+    },
+
+    renderizar,
+
+    // Extra (fora do contrato): solta a assinatura do estado e abandona gestos.
+    destruir() {
+      cancelarAssinatura();
+      if (pendente !== null) cancelarQuadro(pendente);
+      pendente = null;
+      gestos.reiniciar();
+    },
+  };
+
+  aplicarViewport();
+  if (estado.grade) renderizar();
+  return grafo;
+}
