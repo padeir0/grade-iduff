@@ -1,0 +1,113 @@
+/* Tema retrô Windows 98 (spec §5.9), CSS próprio, sem CDN e sem webfont.
+   Define o contrato da casca: variáveis --g-* e classes .g-*. As outras trilhas
+   só USAM, sempre com fallback (ex.: var(--g-janela, #c0c0c0)).
+   Sem tema escuro, por decisão (plan §6). */
+
+:root {
+  color-scheme: light;
+
+  /* Contrato */
+  --g-janela: #c0c0c0;
+  --g-texto: #000000;
+  --g-borda-clara: #ffffff;
+  --g-borda-escura: #808080;
+  --g-titulo-fundo: #000080;
+  --g-titulo-texto: #ffffff;
+  --g-fundo-grafo: #008080;
+  /* Só fontes de sistema: o navegador não baixa nada antes de renderizar. */
+  --g-fonte: "MS Sans Serif", "Microsoft Sans Serif", Tahoma, "Segoe UI", Verdana, Geneva, sans-serif;
+
+  /* Extras da casca (PROPOSTA T06-D3); quem os usar também dá fallback. */
+  --g-borda-preta: #000000;
+  --g-borda-suave: #dfdfdf; /* o cinza claro do segundo anel do chanfro */
+  --g-titulo-fundo-fim: #1084d0; /* o título é um degradê, como no 98 */
+  --g-titulo-inativo: #808080;
+  --g-campo-fundo: #ffffff;
+  --g-dica-fundo: #ffffe1; /* amarelo de dica (balões do tutorial) */
+  --g-fonte-tamanho: 13px;
+  --g-alvo: 28px; /* altura de botões e abas com mouse */
+
+  /* Camadas: a casca usa 100–1100; o tutorial deve ficar acima de tudo. */
+  --g-z-menu: 100;
+  --g-z-legenda: 110;
+  --g-z-mensagem: 1000;
+  --g-z-aviso: 1100;
+  --g-z-tutorial: 2000;
+}
+
+/* Toque: alvos de pelo menos 44 px (spec §5.11) e texto um pouco maior. */
+@media (any-pointer: coarse) {
+  :root {
+    --g-fonte-tamanho: 15px;
+    --g-alvo: 44px;
+  }
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden; /* sem rolagem da página: o grafo é a tela */
+  overscroll-behavior: none;
+  background: var(--g-fundo-grafo);
+  font: var(--g-fonte-tamanho) / 1.3 var(--g-fonte);
+  color: var(--g-texto);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+#raiz {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* O fundo do grafo é o verde-água da área de trabalho. O elemento é da trilha do
+   renderizador; aqui só se garante a cor caso o css/grafo.css dela não a ponha. */
+[data-ui="grafo"] {
+  background: var(--g-fundo-grafo);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* ---------- chanfros ---------- */
+
+/* Relevo (janelas, botões): claro em cima/esquerda, escuro embaixo/direita, com
+   um segundo anel interno, como no Windows 98. */
+.g-janela,
+.g-botao {
+  background: var(--g-janela);
+  color: var(--g-texto);
+  box-shadow:
+    inset -1px -1px var(--g-borda-preta),
+    inset 1px 1px var(--g-borda-clara),
+    inset -2px -2px var(--g-borda-escura),
+    inset 2px 2px var(--g-borda-suave);
+}
+
+/* Sulcado (campos, listas, áreas rebaixadas): o chanfro invertido. */
+.g-sulcado,
+.g-campo,
+.g-lista {
+  box-shadow:
+    inset -1px -1px var(--g-borda-clara),
+    inset 1px 1px var(--g-borda-escura),
+    inset -2px -2px var(--g-borda-suave),
+    inset 2px 2px var(--g-borda-preta);
+}
+[hidden] { display: none !important; }
+.g-janela { padding: 3px; }
+.g-barra-titulo { display: flex; align-items: center; gap: 4px; padding: 3px 5px; font-weight: bold; background: linear-gradient(90deg,var(--g-titulo-fundo),var(--g-titulo-fundo-fim)); color: var(--g-titulo-texto); }
+.g-botao, .g-campo { border: none; border-radius: 0; padding: 5px 10px; min-height: var(--g-alvo); font: inherit; color: var(--g-texto); }
+.g-campo { background: var(--g-campo-fundo); }
+.g-botao { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; cursor: pointer; }
+.g-botao:active:not(:disabled) { box-shadow: inset 1px 1px var(--g-borda-preta), inset -1px -1px var(--g-borda-clara); padding-top: 6px; padding-bottom: 4px; }
+.g-botao:disabled { color: var(--g-borda-escura); text-shadow: 1px 1px var(--g-borda-clara); cursor: default; }
+.g-botao:focus-visible, .g-campo:focus-visible { outline: 1px dotted #000; outline-offset: -4px; }
+.g-botao--icone { width: var(--g-alvo); min-width: var(--g-alvo); padding: 2px; }
+.g-icone-pixel { width: 18px; height: 18px; fill: currentColor; }
+.g-lista { background: var(--g-campo-fundo); color: var(--g-texto); }
