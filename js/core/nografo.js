@@ -36,12 +36,12 @@ export function listarForaDoGrafo(grade) {
 // no seu próprio obstáculo. Completar todas as arestas é necessário porque
 // tanto esse nó quanto outros podem declarar requisitos que agora são visíveis.
 export function adicionarAoGrafo(grade, codigo, ponto, {
-  posicaoLivre, corPadrao, completarArestas, lado,
+  posicaoLivre, corPadrao, completarArestas, lado, stub,
 }) {
   const d = exigirDisciplina(grade, codigo);
   if (estaNoGrafo(d)) return;
 
-  const { x, y } = posicaoLivre(grade, ponto, { lado });
+  const { x, y } = posicaoLivre(grade, ponto, stub === undefined ? { lado } : { lado, stub });
   const view = d.view ??= { arestas: {} };
   view.noGrafo = true;
   view.x = x;

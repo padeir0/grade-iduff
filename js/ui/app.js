@@ -80,6 +80,7 @@ export async function montarApp({ modo, raiz, janela = window, documento = docum
   instalarAtalhos({estado,mensagens,pilhaEsc,documento});
   const app={modo,estado,grafo,menu,mensagens,popover};
   const abas=criarGerenciadorDeAbas({app,menu,documento});
+  app.abrirPopover = (codigo) => abas.abrirPopover(codigo);
   let falhou=false;
   let semStorageAvisado=false;
   function verificarPersistencia(){

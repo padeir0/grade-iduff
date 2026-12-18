@@ -32,7 +32,16 @@ export function criarPopover({ grafo, menu, estado, pilhaEsc, janela = window, d
     el.dataset.ui = "popover";
     el.dataset.codigo = String(codigo);
     el.setAttribute("role", "dialog");
-    el.append(conteudo);
+    const barra = documento.createElement("div");
+    barra.className = "g-popover__barra g-barra-titulo";
+    const fechar = documento.createElement("button");
+    fechar.type = "button";
+    fechar.className = "g-botao g-popover__fechar";
+    fechar.dataset.ui = "fechar-popover";
+    fechar.textContent = "×";
+    fechar.setAttribute("aria-label", "Fechar janela da disciplina");
+    barra.append(fechar);
+    el.append(barra, conteudo);
     grafo.camadas.tela.append(el);
 
     let primeira = true;
@@ -99,6 +108,7 @@ export function criarPopover({ grafo, menu, estado, pilhaEsc, janela = window, d
       },atualizar,
     };
     atual=handle;
+    fechar.addEventListener("click", handle.fechar);
     function fora(ev){if(!el.contains(ev.target))handle.fechar();}
     documento.addEventListener("pointerdown",fora,true);
     limpezas.push(()=>documento.removeEventListener("pointerdown",fora,true));

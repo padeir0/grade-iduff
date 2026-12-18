@@ -1,3 +1,5 @@
+import { removerDoGrafo } from "./nografo.js";
+
 // Regras específicas da demonstração; não dependem da casca nem do DOM.
 
 export const GRADES_EXEMPLO = Object.freeze([
@@ -76,19 +78,8 @@ export function planejarQuina(pontos, desvio) {
   return { origem, destino };
 }
 
-/**
- * Remoção de demonstração (spec §5.6), somente no rascunho em memória.
- * Conserva requisitos e dados acadêmicos, apagando apenas geometria ligada
- * ao nó; não depende do módulo da aba Optativas, indisponível no commit-base.
- */
+/** Remoção de demonstração usa a operação real da aba Optativas. */
 export function removerNoExemplo(grade, codigo) {
-  const d = grade.disciplinas[codigo];
-  if (!d?.view) return;
-  d.view.noGrafo = false;
-  delete d.view.x;
-  delete d.view.y;
-  d.view.arestas = {};
-  for (const outra of Object.values(grade.disciplinas)) {
-    if (outra.view?.arestas) delete outra.view.arestas[codigo];
-  }
+  if (!grade.disciplinas[codigo]?.view) return;
+  removerDoGrafo(grade, codigo);
 }

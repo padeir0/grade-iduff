@@ -10,7 +10,7 @@
 .leitura__cabecalho { background: var(--g-titulo-fundo,#000080); color: var(--g-titulo-texto,#fff); padding: 8px; flex: 0 0 auto; max-height: 45%; overflow: auto; }
 .leitura__nome { margin: 0; font-size: 1.15em; }
 .leitura__meta { margin: 4px 0 0; }
-.leitura__corpo { background: var(--g-janela,#c0c0c0); padding: 8px; overflow: auto; min-height: 0; flex: 1 1 auto; touch-action: pan-y; overscroll-behavior: contain; }
+.leitura__corpo { background: var(--g-janela,#c0c0c0); padding: 8px; overflow: auto; min-height: 0; flex: 1 1 auto; touch-action: pan-y pinch-zoom; overscroll-behavior: contain; }
 .leitura__secao { border-bottom: 1px solid var(--g-borda-escura,#808080); padding: 0 0 8px; margin-bottom: 8px; }
 .leitura__titulo-secao { font-size: 1em; margin: 0 0 5px; }
 .leitura__dados, .leitura__valor, .leitura__ch, .leitura__vazio { margin: 0; }

@@ -83,6 +83,14 @@ export function criarGestosDoGrafo({ passouDoLimiar, aoPan, aoPinca, aoClicar, a
       return "grafo";
     },
 
+    // Transferência explícita após a UI cancelar a ação do modo Editar.
+    iniciarPinca(dois) {
+      if (dois.size !== 2) throw new TypeError("Pinça exige dois ponteiros");
+      reiniciar();
+      for (const [id, p] of dois) ponteiros.set(id, { ...p });
+      estado = ESTADOS.PINCA;
+    },
+
     mover(id, x, y) {
       const p = ponteiros.get(id);
       if (!p) return; // inclui o ponteiro do modo, que não é nosso

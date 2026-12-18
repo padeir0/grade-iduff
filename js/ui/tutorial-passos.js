@@ -108,7 +108,7 @@ export function criarPassos() {
   }
 
   async function preparar(app, { vazia = false, aba = "visualizar", aberto = false,
-    foco = false, destaque = false, fase = 0, mostrarCarga = false } = {}) {
+    foco = false, destaque = false, fase = 0, mostrarCarga = false, popover = false } = {}) {
     if (app.modo !== "tutorial") return {};
     let aviso = "";
     app.grafo.definirDestaque(null);
@@ -141,6 +141,7 @@ export function criarPassos() {
         const ponto = info.ponto ?? d.view;
         if (Number.isFinite(ponto.x) && Number.isFinite(ponto.y)) app.grafo.centralizarEm(ponto);
       }
+      if (popover && d?.view?.noGrafo) app.abrirPopover(exemplo.codigo);
       if (mostrarCarga) {
         aviso = arquivo === "matematica.json"
           ? "Grade de Matemática carregada em memória."
@@ -170,11 +171,11 @@ export function criarPassos() {
     { alvo: ancora("btn-ajustar"), texto: "Ajustar à tela enquadra toda a grade novamente.", antes: visualizar },
     { alvo: ancora("aba-visualizar"), texto: "Use Visualizar para explorar as disciplinas sem editar a grade.", antes: (app) => preparar(app, { aberto: true }) },
     { alvo: ancora("no"), texto: "Ao selecionar um nó, azul indica pré-requisitos, vermelho dependentes e âmbar co-requisitos.", antes: (app) => preparar(app, { destaque: true, foco: true }) },
-    { alvo: ancora("no"), texto: "Clique ou toque em uma disciplina para ler ementa, conteúdo, bibliografia e requisitos.", antes: (app) => preparar(app, { destaque: true, foco: true }) },
+    { alvo: ancora("popover-leitura"), texto: "Clique ou toque em uma disciplina para ler ementa, conteúdo, bibliografia e requisitos.", antes: (app) => preparar(app, { destaque: true, foco: true, popover: true }) },
     { alvo: ancora("aba-editar"), texto: "Na aba Editar, você pode modificar a organização do grafo e acompanhar seu progresso.", antes: (app) => preparar(app, { aba: "editar", aberto: true }) },
     { alvo: ancora("no"), texto: "Arraste um nó para mudar sua posição. Veja como as arestas acompanham a disciplina movida.", antes: editar(1) },
     { alvo: ancora("ed-concluida"), texto: "A caixa de seleção marca a disciplina como concluída, sem mudar a nota.", antes: editar(2) },
-    { alvo: ancora("no"), texto: "Toque no nó sem arrastar para editar notas, dificuldade e cor. Salve para aplicar as mudanças.", antes: editar(2) },
+    { alvo: ancora("popover-edicao"), texto: "Toque no nó sem arrastar para editar notas, dificuldade e cor. Salve para aplicar as mudanças.", antes: (app) => preparar(app, { aba: "editar", fase: 2, foco: true, popover: true }) },
     { alvo: ancora("ed-quina"), texto: "Clique na aresta para criar uma quina e arraste-a para ajustar o caminho. Botão direito ou toque longo remove a quina.", antes: editar(3) },
     { alvo: ancora("ed-contato"), texto: "Arraste o ponto de contato para outra face do quadrado. Veja a mudança na entrada da aresta.", antes: editar(4) },
     { alvo: ancora("grafo"), texto: "Remover do grafo oculta o nó e suas arestas, mas preserva a disciplina e os requisitos.", antes: editar(5) },

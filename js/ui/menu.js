@@ -125,6 +125,12 @@ export function criarMenu({ raiz, abas, preferencias = null, janela = window, do
   const longo=criarToqueLongo({aoDisparar:()=>gesto.longo(idPonteiro),tolerancia:TOQUE_LONGO_TOLERANCIA});
   alca.addEventListener("pointerdown",ev=>{
     if(ev.button!==0&&ev.button!==2)return;
+    if (ev.pointerType === "touch" && idPonteiro !== null && ev.pointerId !== idPonteiro) {
+      const anterior = idPonteiro;
+      longo.cancelar(); idPonteiro = null; gesto.cancelar(anterior);
+      if (alca.hasPointerCapture(anterior)) alca.releasePointerCapture(anterior);
+      return;
+    }
     if(!gesto.iniciar({id:ev.pointerId,x:ev.clientX,y:ev.clientY,altura:alturaExpandida(),secundario:ev.button===2}))return;
     idPonteiro=ev.pointerId;
     if(ev.pointerType==="touch"&&ev.button===0)longo.iniciar(ev.clientX,ev.clientY);

@@ -1,6 +1,6 @@
 // Drag da lista para o grafo por Pointer Events. A captura fica com o item
 // (nunca com o renderizador), para que o toque seja acompanhado fora do menu.
-const LIMIAR = 4;
+import { passouDoLimiar } from "../core/gestos.js";
 
 // Um único arrasto por vez. Cancelar libera a captura e remove o fantasma
 // inclusive antes de uma troca de aba ou substituição da grade.
@@ -34,14 +34,14 @@ export function criarArrastoOptativas(grafo, aoSoltar) {
     if (ev.key === "Escape") cancelar();
   }
 
-  function passouDoLimiar(ev) {
-    return Math.hypot(ev.clientX - atual.x, ev.clientY - atual.y) > LIMIAR;
+  function arrastouAo(ev) {
+    return passouDoLimiar(atual.x, atual.y, ev.clientX, ev.clientY);
   }
 
   function mover(ev) {
     if (atual?.ponteiro !== ev.pointerId) return;
     if (!atual.fantasma) {
-      if (!passouDoLimiar(ev)) return;
+      if (!arrastouAo(ev)) return;
       const fantasma = document.createElement("div");
       fantasma.className = "g-janela optativas-fantasma";
       fantasma.textContent = atual.disciplina.nome;
@@ -56,7 +56,7 @@ export function criarArrastoOptativas(grafo, aoSoltar) {
   function terminar(ev) {
     if (atual?.ponteiro !== ev.pointerId) return;
     const { disciplina, fantasma } = atual;
-    const arrastou = fantasma !== null || passouDoLimiar(ev);
+    const arrastou = fantasma !== null || arrastouAo(ev);
     cancelar();
 
     // O alvo do evento é o item capturado, não aquilo que está sob o dedo.

@@ -44,3 +44,9 @@
 .aresta:is(.aresta--destaque-pre,.aresta--destaque-dependente,.aresta--destaque-co) .aresta__seta { fill: var(--cor-destaque); }
 .aresta__area { stroke: transparent; stroke-width: 24px; vector-effect: non-scaling-stroke; pointer-events: none; }
 .grafo[data-modo="editar"] .aresta__area { pointer-events: stroke; cursor: crosshair; }
+
+/* Aviso de requisito oculto: não altera a cor acadêmica nem intercepta clique. */
+.no__cabecalho { display: flex; align-items: center; gap: 5px; position: relative; z-index: 1; }
+.no__aviso { display: none; color: #000; background: #ffdc65; border: 1px solid #222;
+  border-radius: 50%; width: 16px; height: 16px; text-align: center; font-weight: bold; line-height: 14px; pointer-events: none; }
+.no--pre-oculto .no__aviso { display: inline-block; }

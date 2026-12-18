@@ -85,9 +85,7 @@ export const PESO_CENTRALIZACAO = 0.05;
 // Casas decimais da saída: `JSON.stringify` de 123.456789012 não é bonito.
 export const CASAS_DECIMAIS = 2;
 
-// `posicaoLivre` recebe só `lado` (o contrato não passa `stub`), então a folga
-// dela é uma fração do lado: 0,25 equivale a 2·stub com LADO_NO = 128 e
-// STUB = 16.
+// Compatibilidade quando o chamador não fornece stub: 0,25 do lado.
 export const FOLGA_LIVRE_FRACAO = 0.25;
 
 // Passo da espiral de `posicaoLivre`, como fração do lado: tanto o avanço ao
@@ -571,8 +569,8 @@ export function reorganizar(grade, opcoes) {
 //
 // "Nó desenhado" é o que está no grafo e tem posição. Como o contrato não passa
 // o código do nó que entra, ele não é excluído da busca; não precisa ser, pois ao
-// ser adicionado ele ainda está fora do grafo. A folga é `lado / 4` (ver
-// `FOLGA_LIVRE_FRACAO`). Nunca muta a grade.
+// ser adicionado ele ainda está fora do grafo. Folga de 2·stub quando
+// fornecido, senão lado / 4. Nunca muta a grade.
 export function posicaoLivre(grade, ponto, opcoes) {
   exigirGrade(grade, "posicaoLivre");
   const lado = exigirMedida(opcoes, "lado", "posicaoLivre");
@@ -582,5 +580,7 @@ export function posicaoLivre(grade, ponto, opcoes) {
   const ocupados = lerNos(grade)
     .filter((no) => no.posicionado)
     .map((no) => ({ x: no.x, y: no.y }));
-  return procurarLivre(ocupados, ponto, lado, lado * FOLGA_LIVRE_FRACAO);
+  const folga = opcoes.stub === undefined ? lado * FOLGA_LIVRE_FRACAO
+    : 2 * exigirMedida(opcoes, "stub", "posicaoLivre");
+  return procurarLivre(ocupados, ponto, lado, folga);
 }

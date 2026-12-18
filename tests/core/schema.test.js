@@ -698,7 +698,7 @@ test("serializar: ordem canônica das chaves em todos os níveis", () => {
   assert.deepEqual(Object.keys(d.student), ["concluida", "media", "notaVs", "cursando", "dificuldade"]);
 });
 
-test("serializar: disciplinas por periodo e, dentro dele, na ordem original (periodo 0 primeiro)", () => {
+test("serializar: disciplinas por periodo e, dentro dele, na ordem original (periodo 0 no fim)", () => {
   const g = aceita(grade({
     [codigo(1)]: disc({ periodo: 3 }),
     [codigo(2)]: disc({ tipo: "optativa", periodo: 0 }),
@@ -708,7 +708,7 @@ test("serializar: disciplinas por periodo e, dentro dele, na ordem original (per
     [codigo(6)]: disc({ tipo: "eletiva", periodo: 0 }),
   })).grade;
   const ordem = Object.keys(JSON.parse(serializar(g)).disciplinas);
-  assert.deepEqual(ordem, [2, 6, 3, 5, 1, 4].map(codigo));
+  assert.deepEqual(ordem, [3, 5, 1, 4, 2, 6].map(codigo));
 });
 
 test("serializar: omite color, x e y ausentes e nunca emite campo desconhecido", () => {

@@ -118,7 +118,7 @@
 .g-menu__paineis { flex: 1 1 auto; min-height: 0; overflow: hidden; border: 2px solid; border-color: var(--g-borda-clara) var(--g-borda-escura) var(--g-borda-escura) var(--g-borda-clara); }
 .g-menu__painel { height: 100%; overflow: auto; overscroll-behavior: contain; padding: 4px; }
 .g-menu__indisponivel { margin: 8px; overflow-wrap: anywhere; }
-.g-menu__alca { min-height: 44px; }
+.g-menu__alca { min-height: 44px; min-width: 44px; }
 .g-menu__minibarra .g-botao--icone { min-width: var(--g-alvo); }
 @media (max-width: 420px) {
   .g-menu__minibarra { gap: 1px; }

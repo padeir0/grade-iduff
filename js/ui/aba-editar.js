@@ -10,7 +10,6 @@ import { criarGestosEdicao } from "./editar-gestos.js";
 import { mostrarEditor } from "./editar-popover.js";
 import { elemento, botao, erroMensagem } from "./editar-dom.js";
 
-const TAMANHO_ALVO = 44;
 const chaveContato = (r, ponta) => JSON.stringify([r.filho, r.mae, ponta]);
 const centro = (d) => ({ x: d.view.x, y: d.view.y });
 const desenhado = (d) => (d.view?.noGrafo ?? d.tipo === "obrigatoria")
@@ -210,7 +209,7 @@ export function criarAba(app) {
     el.title = rotulo;
     if (selecionado === c.id) el.classList.add("ed-alvo--selecionado");
     function candidatos(p) {
-      const achados = contatosNoAlvo(contatos, p, grafo.viewport.k, TAMANHO_ALVO);
+      const achados = contatosNoAlvo(contatos, p, grafo.viewport.k, el.getBoundingClientRect().width);
       if (!achados.some((a) => a.id === c.id)) achados.push(c);
       return achados;
     }
@@ -243,7 +242,7 @@ export function criarAba(app) {
 
   function checkbox(codigo, d) {
     const label = posicionar(elemento("label", "ed-alvo ed-checkbox"),
-      d.view.x + LADO_NO / 2, d.view.y + LADO_NO / 2);
+      d.view.x + LADO_NO / 2 - 2, d.view.y - LADO_NO / 2 + 2);
     const input = elemento("input");
     input.type = "checkbox";
     input.checked = d.student?.concluida ?? false;
@@ -323,7 +322,7 @@ export function criarAba(app) {
   });
 
   return {
-    id: "editar", titulo: "Editar", painel,
+    id: "editar", titulo: "Editar", painel, abrirPopover: abrirEditor,
     aoAtivar() {
       if (ativo) return;
       ativo = true;
@@ -340,6 +339,7 @@ export function criarAba(app) {
       });
       grafo.definirModo({
         nome: "editar",
+        aoCancelarGesto: () => gestos.cancelar(),
         aoPressionarNo: operacaoNo,
         aoPressionarAresta: operacaoAresta,
         aoClicarNo(codigo, ev) {

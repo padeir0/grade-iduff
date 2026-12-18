@@ -1,5 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {LADO_NO} from "../../js/core/rota.js";
 import {criarGrafo} from "../../js/ui/grafo.js";
 
 // DOM mínimo de teste: só semântica dos elementos, nunca aparência ou layout CSS.
@@ -41,6 +42,10 @@ test("camadas, nó seguro, rota e atualização incremental do rascunho",()=>{
   assert.equal(grafo.camadas.arestas.tag,"svg");
   const a=grafo.elementoDoNo("A"),b=grafo.elementoDoNo("B");
   assert.equal(a.children.find(n=>n.tem("no__nome")).textContent,"<b>x</b>");
+  assert.equal(a.style.width,`${LADO_NO}px`);
+  assert.equal(a.style.height,`${LADO_NO}px`);
+  assert.equal(grafo.camadas.mundo.parentNode.style.touchAction,"none");
+  assert.notEqual(grafo.elemento.style.touchAction,"none");
   const rota=grafo.camadas.arestas.firstChild;
   assert.ok(rota);
   const transform=a.style.transform;
@@ -51,6 +56,10 @@ test("camadas, nó seguro, rota e atualização incremental do rascunho",()=>{
   grafo.definirDestaque({selecionado:"B",pre:new Set(["A"])});
   assert.ok(a.tem("no--destaque-pre"));assert.ok(rota.tem("aresta--destaque-pre"));
   grafo.definirDestaque(null);assert.equal(a.tem("no--destaque-pre"),false);
+  estado.grade.disciplinas.A.view.noGrafo=false;atualizar();
+  assert.ok(b.tem("no--pre-oculto")); assert.equal(grafo.rotas.size,0);
+  estado.grade.disciplinas.A.view.noGrafo=true;atualizar();
+  assert.equal(grafo.elementoDoNo("B"),b); assert.ok(!b.tem("no--pre-oculto"));
   estado.grade=null;atualizar();
   assert.equal(grafo.camadas.nos.children.length,0);assert.equal(grafo.rotas.size,0);
 });

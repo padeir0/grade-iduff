@@ -611,7 +611,7 @@ test("ciclo de pre (grade inválida) não trava e devolve posições finitas", (
 
 // Valores do contrato escritos por extenso (e não derivados das constantes do
 // módulo): se alguém mudar a folga ou o passo da espiral, estes testes avisam.
-const FOLGA_LIVRE = LADO / 4;
+const FOLGA_LIVRE = 2 * STUB;
 const LIMITE_LIVRE = LADO + FOLGA_LIVRE;
 const PASSO_ESPIRAL = LADO / 4;
 const livreDe = (p, nos) =>
@@ -640,7 +640,7 @@ test("posicaoLivre sai pelo lado mais próximo, qualquer que seja (não só para
   const g = grade({ A: fixoEm(1, 0, 0) });
   const r = posicaoLivre(g, { x: -60, y: 0 }, OPC);
   assert.ok(livreDe(r, [{ x: 0, y: 0 }]));
-  const minimo = LIMITE_LIVRE - 60; // a borda livre é x = -125
+  const minimo = LIMITE_LIVRE - 60; // a borda livre é x = -120
   assert.ok(distancia(r, { x: -60, y: 0 }) >= minimo - 1e-9);
   assert.ok(distancia(r, { x: -60, y: 0 }) <= minimo + 2 * PASSO_ESPIRAL);
   assert.ok(r.x < 0);
@@ -648,7 +648,7 @@ test("posicaoLivre sai pelo lado mais próximo, qualquer que seja (não só para
 
 test("posicaoLivre respeita a folga: encostar não vale", () => {
   const g = grade({ A: fixoEm(1, 0, 0) });
-  // a 110 de distância os quadrados (lado 100) não se tocam, mas a folga (25) é violada
+  // a 110 de distância os quadrados (lado 100) não se tocam, mas a folga (20) é violada
   const r = posicaoLivre(g, { x: LADO + 10, y: 0 }, OPC);
   assert.ok(livreDe(r, [{ x: 0, y: 0 }]));
   assert.notDeepEqual(r, { x: LADO + 10, y: 0 });
@@ -693,4 +693,12 @@ test("posicaoLivre com muitos nós ainda termina e não sobrepõe ninguém", () 
   }
   const r = posicaoLivre(grade(nos), { x: 7 * LIMITE_LIVRE, y: 7 * LIMITE_LIVRE }, OPC);
   assert.ok(livreDe(r, pontos));
+});
+
+test("posicaoLivre usa stub opcional e preserva a folga antiga sem stub", () => {
+  const g = grade({ A: fixoEm(1, 0, 0) });
+  const p = { x: 121, y: 0 };
+  assert.deepEqual(posicaoLivre(g, p, OPC), p);
+  assert.notDeepEqual(posicaoLivre(g, p, { lado: LADO }), p);
+  assert.notDeepEqual(posicaoLivre(g, p, { lado: LADO, stub: 20 }), p);
 });

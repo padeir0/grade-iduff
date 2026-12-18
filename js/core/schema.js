@@ -608,12 +608,10 @@ function canonicaDisciplina(d) {
 // Por que a ordenação por período é estável: com `periodo` igual, a ordem
 // original se mantém, e ordenar o resultado de novo não muda nada. É isso que
 // torna `serializar(validarGrade(serializar(g)).grade)` igual a `serializar(g)`.
-// Atenção: `periodo` 0 (optativas e eletivas) vem ANTES do período 1, porque a
-// spec diz "ordenadas por periodo" e 0 < 1 (ABERTO: trocar é mudar a chave de
-// ordenação aqui).
+// Período 0 vem no fim, como nos embutidos (decisão da integração).
 export function serializar(grade) {
   const ordenadas = Object.entries(grade.disciplinas)
-    .sort(([, a], [, b]) => a.periodo - b.periodo);
+    .sort(([, a], [, b]) => Number(a.periodo === 0) - Number(b.periodo === 0) || a.periodo - b.periodo);
   const raiz = {
     ...grade,
     disciplinas: Object.fromEntries(ordenadas.map(([codigo, d]) => [codigo, canonicaDisciplina(d)])),

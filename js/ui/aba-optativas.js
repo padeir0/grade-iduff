@@ -2,7 +2,7 @@
 import { adicionarAoGrafo, listarForaDoGrafo } from "../core/nografo.js";
 import { posicaoLivre } from "../core/layout.js";
 import { corPadrao } from "../core/paleta.js";
-import { completarArestas, LADO_NO } from "../core/rota.js";
+import { completarArestas, LADO_NO, STUB } from "../core/rota.js";
 import { criarArrastoOptativas } from "./optativas-arrasto.js";
 
 const SECOES = [
@@ -40,7 +40,7 @@ export function criarAba(app) {
     try {
       estado.aplicar("Adicionar ao grafo", (rascunho) => {
         adicionarAoGrafo(rascunho, codigo, ponto, {
-          posicaoLivre, corPadrao, completarArestas, lado: LADO_NO,
+          posicaoLivre, corPadrao, completarArestas, lado: LADO_NO, stub: STUB,
         });
       });
     } catch (erro) {

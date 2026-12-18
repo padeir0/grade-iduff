@@ -1,37 +1,60 @@
 # Grade UFF
 
-Ferramenta para o estudante da UFF inspecionar e montar a própria grade curricular: um grafo interativo de disciplinas (nós) e requisitos (arestas), com todo o estado num único `.json`.
+Ferramenta estática para inspecionar e montar a grade curricular da UFF. Disciplinas são nós; pré-requisitos são arestas contínuas com seta e co-requisitos são tracejados. O aluno organiza o grafo e registra seu progresso; o estado fica em um único JSON.
 
-Site 100% estático (GitHub Pages), todo o código roda no navegador:
+- Site: https://padeir0.github.io/grade/
+- Tutorial: https://padeir0.github.io/grade/tutorial.html
 
-- `https://padeir0.github.io/grade/`
-- `https://padeir0.github.io/grade/tutorial.html`
+## Desenvolvimento e publicação
 
-> **Em construção.** A Fase 1 está sendo feita por etapas (ver `vibe/plan.md`). Ainda não existe `index.html`; por enquanto o repositório tem os dados, a lógica testável em `js/core/` e os testes.
+Na raiz do repositório:
 
-## Desenvolvimento
-
-Não há build nem dependências do site. Para abrir o site localmente (módulos ES e `fetch` não funcionam em `file://`), quando houver `index.html`:
-
-```
-python3 -m http.server
-```
-
-Testes (Node 20 ou mais novo, sem `npm install`):
-
-```
+```sh
+python3 -m http.server 8000
+# em outro terminal, Node >= 20:
 npm test
 ```
 
-O `npm test` roda `node --test` sem argumento, que descobre todos os arquivos `*.test.js` do repositório. Por isso nenhum arquivo que não seja teste deve se chamar `test.js`, `test-*.js`, `*-test.js` ou `*_test.js`.
+Abra `http://localhost:8000/` (não `file://`, pois módulos ES e fetch exigem HTTP).
+Sem build, bundler, backend ou instalação de dependências para o site e testes. O teste usa `node --test`; arquivos de apoio não devem se chamar `test.js`, `test-*.js`, `*-test.js` ou `*_test.js`. Para publicar, configure o GitHub Pages para a raiz do branch escolhido, faça commit/push e mantenha caminhos relativos (o site roda em `/grade/`). A única biblioteca externa usada pelo app é pdf.js 3.11.174 e seu worker, por CDN, sob demanda ao importar PDF.
 
-## Estrutura
+## Uso
 
-- `js/core/`: lógica pura (sem DOM, sem CDN, sem APIs de Node), testada em `tests/`
-- `js/pdf/`: leitura do PDF do IdUFF (`iduff2json.js`); recebe o `pdfjsLib` por parâmetro e usa `js/core/iduff.js` para tudo que tem regra
-- `data/matriz-pdf/`: PDFs de exemplo do IdUFF (o site não os usa)
-- `data/matriz-json/`: grades convertidas (geradas dos PDFs; ver `vibe-scratch/`) e `index.json` com a lista
-- `data/ementas/`: `.xls` de ementas do IdUFF (na verdade CSV em UTF-8) e `index.json` com a lista
-- `tests/`: testes unitários (`node:test`)
-- `vibe/`: descrição do projeto e plano de implementação; não fazem parte do site
-- `vibe-scratch/`: scripts de apoio (regenerar `data/matriz-json/` com Node, conferir no navegador); não fazem parte do site
+- **Importar/Exportar:** escolher grade embutida, abrir matriz curricular PDF do IdUFF ou JSON, exportar/copiar JSON, atualizar ementas, limpar com confirmação.
+- **Visualizar:** tocar no nó para ver relações e ficha com ementa e bibliografias; fechar a ficha pelo × ou tocar fora.
+- **Editar:** mover nós, alterar faces e quinas, editar notas/cor/dificuldade, marcar conclusão, remover do grafo, reorganizar. Cada ação concluída é desfazível (barra ou Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z).
+- **Optativas:** adicionar disciplinas fora do grafo por botão ou arrasto; requisitos ocultos são indicados por `!` nos dependentes diretos e transitivos. Remover do grafo não apaga os dados acadêmicos.
+- Fundo: arrastar para pan, roda/pinça para zoom. Toque longo equivale ao botão direito nas quinas; na alça do menu, segurar e arrastar muda a altura. O corpo do menu rola normalmente. Em zoom muito distante, os alvos de edição diminuem para não encobrir o nó; aproxime para manipular contatos densos.
+
+A grade é salva automaticamente em `grade:v1`; as preferências de altura do menu em `grade:v1:ui`. Se o navegador bloquear o armazenamento, exporte um backup. Histórico e viewport não são persistidos. O tutorial usa somente memória, sem carregar ou salvar o estado pessoal.
+
+## Dados e novos cursos
+
+O fluxo de conversão acontece no navegador: `js/pdf/iduff2json.js` recebe pdf.js e os bytes da matriz, e usa `js/core/iduff.js` para interpretar e validar os dados. Para adicionar uma grade embutida:
+
+1. Obtenha a matriz curricular PDF do IdUFF e guarde-a em `data/matriz-pdf/` se desejar mantê-la como exemplo.
+2. Rode o conversor no navegador (o snippet de apoio em `vibe-scratch/snippet-console.js` mostra como chamar `iduff2json` com pdf.js 3.11.174). Ele devolve `{ json, warnings }`; confira os avisos e salve o JSON enxuto em `data/matriz-json/<curso>.json`. Não é necessário extrair ementas aqui. O arquivo convertido não tem `view` nem `student`.
+3. Adicione um registro `{"arquivo":"<curso>.json","curso":"Nome do curso","grade":"Código do currículo"}` ao índice `data/matriz-json/index.json`. Preserve a ordem por período (0 ao final).
+4. Atualize os testes de dados reais para refletir o novo catálogo e seu conteúdo. Abra o app pelo servidor local, selecione o curso e verifique a carga e o layout; execute `npm test`.
+
+Ementas: substitua/adicione os arquivos do IdUFF em `data/ementas/` (extensão XLS, conteúdo CSV UTF-8), atualize `data/ementas/index.json` se os nomes mudarem e faça commit. O app lê todos os arquivos do índice por código de disciplina, em memória durante a sessão. Aplica os quatro textos na carga de embutidos/PDF e no botão **Atualizar ementas**, que cria histórico apenas se houver mudanças. Não reescreve os textos de JSON importado ou salvo. Falha nas ementas gera aviso sem impedir a abertura. Para ver arquivos novos, recarregue a página.
+
+## Formato JSON
+
+A raiz contém `curso`, `grade`, `periodos`, `maximoPeriodos` e `disciplinas` (mapa por código de três letras e cinco dígitos). Cada disciplina contém nome, tipo (obrigatoria/optativa/eletiva), período (0 para não periodizadas), CH, CH mínima já concluída, quatro textos (`ementa`, `conteudo`, `bibBasica`, `bibComp`), listas de códigos `pre` e `co`. A apresentação (`view`) contém `noGrafo`, cor hexadecimal, centros x/y e `arestas` (faces N/E/S/W e quinas em coordenadas de mundo, null para rota automática). O registro `student` contém `concluida`, `media`, `notaVs`, `cursando` e `dificuldade`. A exportação é completa, por período e ordem original, com período 0 no fim; reimportar permite restaurar dados geométricos e acadêmicos. Veja a descrição integral em `vibe/descricao-projeto-grade.md`.
+
+## Organização e pontos de extensão
+
+- `js/core/`: regras puras, validação, grafo completo, layout/rotas, estado, históricos, aluno, paleta, viewport.
+- `js/ui/`: DOM/SVG, gesto, menu e abas; `js/carregar.js` orquestra validação, ementas, preparação.
+- `js/pdf/`: leitura PDF; `js/dados.js`: fetch/cache dos índices e arquivos.
+- `css/`: tema retrô e estilo das abas. `index.html` e `tutorial.html` compartilham a montagem.
+- `tests/`: testes de núcleo e integração sem dependências. `vibe/`: spec, plano e relatórios. `vibe-scratch/`: ferramentas opcionais de desenvolvimento; não entram no build (inexistente) nem no teste do site.
+- Fase 2: as operações puras de disponibilidade, fechamento de co-requisitos e CH em `core/graph.js` servem a Busca/Semestre; o gerenciador de abas e o destaque do grafo permitem extensão. Fase 3: o layout e a semântica de requisitos poderão receber um planejador separado, que ainda não foi especificado.
+
+## Limitações conhecidas
+
+- Ementas do IdUFF podem ter caixa alta, pontuação e acentos ausentes, e bibliografias sem estrutura regular. O app não tenta reescrever textos.
+- Atividades complementares (AC) não são nós nem contam em `chConcluida`; regras de média/VS e futuros limites de CH são provisórios. Co-requisito conta como concluído **ou** cursado junto.
+- Roteamento ortogonal não evita outros nós; waypoints manuais ficam fixos quando o nó se move. O layout atual preserva a ordem dentro da coluna; aperfeiçoamentos estão planejados em `vibe/13-new-features.md`.
+- A geometria de contato, as áreas de toque e a rolagem após a integração ainda precisam de verificação em aparelhos reais. PDF depende de acesso ao CDN; quando indisponível, use os JSONs.

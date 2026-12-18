@@ -53,12 +53,17 @@ export function criarElementoNo(documento, codigo) {
   const camada = el(documento, "div", "no__concluida", raiz);
   camada.style.background = COR_CONCLUIDA;
   camada.style.opacity = String(ALFA_CONCLUIDA);
-  const periodo = el(documento, "span", "no__periodo", raiz);
+  const cabecalho = el(documento, "div", "no__cabecalho", raiz);
+  const periodo = el(documento, "span", "no__periodo", cabecalho);
+  const aviso = el(documento, "span", "no__aviso", cabecalho);
+  aviso.textContent = "!";
+  aviso.setAttribute("aria-label", "Pré-requisito direto ou transitivo fora do grafo");
+  aviso.setAttribute("title", "Pré-requisito direto ou transitivo fora do grafo");
   const nome = el(documento, "span", "no__nome", raiz);
   const rodape = el(documento, "div", "no__rodape", raiz);
   const pontos = el(documento, "span", "no__pontos", rodape);
   const nota = el(documento, "span", "no__nota", rodape);
-  return { raiz, periodo, nome, pontos, nota };
+  return { raiz, periodo, nome, pontos, nota, aviso };
 }
 
 export function posicionarNo(partes, x, y) {
@@ -79,6 +84,7 @@ export function atualizarConteudoNo(documento, partes, m) {
   while (partes.pontos.firstChild) partes.pontos.removeChild(partes.pontos.firstChild);
   for (let i = 0; i < m.pontos; i++) el(documento, "i", "no__ponto", partes.pontos);
   setClasse(raiz, "no--concluida", m.concluida);
+  setClasse(raiz, "no--pre-oculto", m.preOculto);
 }
 
 export function setClasse(elemento, classe, ligada) {

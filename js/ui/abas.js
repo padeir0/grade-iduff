@@ -76,6 +76,9 @@ export function criarGerenciadorDeAbas({ app, menu, abas = ABAS, documento = doc
   menu.aoMudarAba(sincronizar);
 
   return {
+    abrirPopover(codigo) {
+      instancias.get(ativa)?.abrirPopover?.(codigo);
+    },
     async carregar() {
       await Promise.all(abas.map(async ({id,carregar})=>{
         try {

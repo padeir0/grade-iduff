@@ -131,7 +131,7 @@ export function iniciarTutorial(app) {
   }, true);
   window.addEventListener("keyup", (ev) => ev.stopImmediatePropagation(), true);
 
-  function localizarAlvo(janela, origem) {
+  function candidatosDoPasso() {
     const seletor = passos[navegador.indice].alvo;
     let candidatos = [...document.querySelectorAll(seletor)];
     if (info.codigo && (seletor === '[data-ui="no"]' || seletor === '[data-ui="ed-concluida"]')) {
@@ -140,16 +140,38 @@ export function iniciarTutorial(app) {
     if (info.arquivo && seletor === '[data-ui="grade-embutida"]') {
       candidatos = candidatos.filter((el) => el.dataset.arquivo === info.arquivo);
     }
-    const visiveis = candidatos.flatMap((el) => {
+    return candidatos;
+  }
+
+  function revelarAlvo() {
+    // Somente painéis/abas roláveis: nunca desloca o viewport do grafo.
+    const el = candidatosDoPasso().find((e) => e.closest(".g-menu__painel, .g-menu__abas") && e.getClientRects().length);
+    el?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+  }
+
+  function localizarAlvo(janela, origem) {
+    const visiveis = candidatosDoPasso().flatMap((el) => {
       if (getComputedStyle(el).visibility !== "visible") return [];
       const r = el.getBoundingClientRect();
+      // getBoundingClientRect não desconta ancestrais com overflow.
+      let left = r.left, right = r.right, top = r.top, bottom = r.bottom;
+      for (let pai = el.parentElement; pai; pai = pai.parentElement) {
+        const css = getComputedStyle(pai);
+        const caixa = pai.getBoundingClientRect();
+        if (/(auto|scroll|hidden|clip)/.test(css.overflowX)) {
+          left = Math.max(left, caixa.left); right = Math.min(right, caixa.right);
+        }
+        if (/(auto|scroll|hidden|clip)/.test(css.overflowY)) {
+          top = Math.max(top, caixa.top); bottom = Math.min(bottom, caixa.bottom);
+        }
+      }
       // O menu sobrepõe o grafo, portanto um nó atrás dele não é visível.
       const limite = app.grafo.elemento.contains(el) || el === app.grafo.elemento
-        ? Math.min(r.bottom, window.innerHeight - app.menu.altura)
-        : r.bottom;
+        ? Math.min(bottom, window.innerHeight - app.menu.altura)
+        : bottom;
       const retangulo = recortarAlvo({
-        left: r.left - origem.left, right: r.right - origem.left,
-        top: r.top - origem.top, bottom: limite - origem.top,
+        left: left - origem.left, right: right - origem.left,
+        top: top - origem.top, bottom: limite - origem.top,
       }, janela);
       return retangulo ? [{ el, retangulo }] : [];
     });
@@ -247,7 +269,7 @@ export function iniciarTutorial(app) {
       voltar.disabled = navegador.ehPrimeiro;
       avancar.disabled = false;
       avancar.focus({ preventScroll: true });
-      agendarPosicao();
+      requestAnimationFrame(() => { revelarAlvo(); agendarPosicao(); });
     }
   }
 

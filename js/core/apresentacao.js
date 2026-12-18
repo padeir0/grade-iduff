@@ -4,10 +4,21 @@
 // incremental e a conversão da roda do mouse em zoom. `ui/grafo.js` só liga
 // isto ao DOM.
 //
-// ES module puro, sem imports e sem APIs de Node. Tudo o que depende de outra
-// trilha (paleta, constantes de `rota.js`) chega por PARÂMETRO: assim este
-// módulo e seus testes não mudam se a paleta ou a geometria mudarem, e nenhum
-// teste daqui depende de outro módulo para passar.
+// ES module puro, sem APIs de Node. Paleta e geometria chegam por parâmetro;
+// graph.js fornece a semântica de dependência transitiva.
+
+import { descendentes } from "./graph.js";
+
+// O aviso é de apresentação, não de progresso acadêmico. Propaga apenas por
+// pré-requisitos (não co) e atravessa nós ocultos, como a cadeia em Visualizar.
+export function dependentesDeOcultos(grade) {
+  const resultado = new Set();
+  for (const [codigo, d] of Object.entries(grade?.disciplinas ?? {})) {
+    if (d.view?.noGrafo ?? d.tipo === "obrigatoria") continue;
+    for (const filho of descendentes(codigo, grade)) resultado.add(filho);
+  }
+  return resultado;
+}
 
 // ---------- constantes (T05-D2, T05-D3) ----------
 
@@ -117,7 +128,7 @@ export function modeloDoNo(codigo, disciplina, { normalizarCor, corPadrao, corDo
 // fora: arrastar um nó muda só o `transform` dele e não deve reescrever textos
 // nem estilos (D: "não recriar todos os nós a cada pointermove").
 export function assinaturaDoConteudo(m) {
-  return [m.nome, m.tipo, m.periodo, m.nota, m.pontos, m.concluida ? 1 : 0, m.cor, m.corTexto].join("\u0001");
+  return [m.nome, m.tipo, m.periodo, m.nota, m.pontos, m.concluida ? 1 : 0, m.cor, m.corTexto, m.preOculto ? 1 : 0].join("\u0001");
 }
 
 export const assinaturaDaPosicao = (m) => `${m.x},${m.y}`;

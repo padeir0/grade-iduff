@@ -12,7 +12,8 @@
 // Camadas, de baixo para cima (a ordem é parte da API, o tutorial e as abas
 // dependem dela):
 //   elemento (.grafo, position: fixed; inset: 0)
-//     ├─ mundo (transform = translate + scale; --k e --k-inv)
+//     ├─ superficie (touch-action:none; ocupa o grafo)
+//     │    └─ mundo (transform = translate + scale; --k e --k-inv)
 //     │    ├─ arestas      <svg>, espaço de mundo
 //     │    ├─ nos          <div>, um .no por disciplina no grafo
 //     │    └─ ferramentas  <div>, espaço de mundo, VAZIA: é do modo Editar
@@ -27,7 +28,7 @@ import { corDoTexto, corPadrao, normalizarCor } from "../core/paleta.js";
 import { passouDoLimiar } from "../core/gestos.js";
 import {
   assinaturaDaPosicao, assinaturaDaRota, assinaturaDoConteudo, classesDaAresta, classesDoNo,
-  diferencas, fatorDaRoda, modeloDoNo, normalizarDestaque,
+  diferencas, fatorDaRoda, modeloDoNo, normalizarDestaque, dependentesDeOcultos,
 } from "../core/apresentacao.js";
 import { criarGestosDoGrafo } from "../core/apresentacao-gestos.js";
 import {
@@ -58,7 +59,7 @@ export function criarGrafo({
   elemento.setAttribute("data-ui", "grafo");
   elemento.setAttribute("data-modo", "fixo");
   Object.assign(elemento.style, {
-    position: "fixed", inset: "0", overflow: "hidden", touchAction: "none",
+    position: "fixed", inset: "0", overflow: "hidden", touchAction: "auto",
     userSelect: "none", webkitUserSelect: "none",
   });
 
@@ -96,7 +97,13 @@ export function criarGrafo({
   tela.className = "grafo__tela";
   Object.assign(tela.style, { position: "absolute", inset: "0", pointerEvents: "none" });
 
-  elemento.appendChild(mundo);
+  // touch-action é interseção dos ancestrais. Isolamos o canvas interativo
+  // para que o popover irmão possa rolar nativamente com um dedo.
+  const superficie = documento.createElement("div");
+  superficie.className = "grafo__superficie";
+  Object.assign(superficie.style, { position: "absolute", inset: "0", touchAction: "none" });
+  superficie.appendChild(mundo);
+  elemento.appendChild(superficie);
   elemento.appendChild(tela);
 
   // ---------- estado interno ----------
@@ -173,9 +180,10 @@ export function criarGrafo({
   function desenharNos(grade) {
     const modelos = new Map();
     if (grade) {
+      const incompletos = dependentesDeOcultos(grade);
       for (const [codigo, disciplina] of Object.entries(grade.disciplinas ?? {})) {
         const m = modeloDoNo(codigo, disciplina, paleta);
-        if (m) modelos.set(codigo, m);
+        if (m) modelos.set(codigo, { ...m, preOculto: incompletos.has(codigo) });
       }
     }
     const assinaturas = new Map();
@@ -370,6 +378,30 @@ export function criarGrafo({
     }
   }
 
+  // A captura observa também as alças (que não passam por aoPressionar).
+  // Na segunda pressão transfere os dois dedos ao grafo e descarta a edição
+  // pendente, sem histórico. Não sintetiza eventos nem altera o viewport direto.
+  const toques = new Map();
+  elemento.addEventListener("pointerdown", (ev) => {
+    if (ev.pointerType !== "touch" || dentro(tela, ev.target)) return;
+    toques.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (toques.size < 2) return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    if (toques.size !== 2) return;
+    chamarModo("aoCancelarGesto");
+    gestos.iniciarPinca(toques);
+    for (const id of toques.keys()) {
+      try { elemento.setPointerCapture(id); } catch { /* ponteiro já acabou */ }
+    }
+  }, true);
+  elemento.addEventListener("pointermove", (ev) => {
+    if (toques.has(ev.pointerId)) toques.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  }, true);
+  const fimToque = (ev) => toques.delete(ev.pointerId);
+  const perderFoco = () => { toques.clear(); gestos.reiniciar(); };
+  for (const tipo of ["pointerup", "pointercancel"]) janela.addEventListener?.(tipo, fimToque, true);
+  janela.addEventListener?.("blur", perderFoco);
   elemento.addEventListener("pointerdown", aoPressionar);
   elemento.addEventListener("pointermove", (ev) => gestos.mover(ev.pointerId, ev.clientX, ev.clientY));
   // O modo Editar pode consumir o pointerup de seu alvo. Libera o
@@ -382,7 +414,13 @@ export function criarGrafo({
     gestos.soltar(ev.pointerId, ev);
   });
   elemento.addEventListener("pointercancel", (ev) => gestos.cancelar(ev.pointerId), true);
-  elemento.addEventListener("lostpointercapture", (ev) => gestos.cancelar(ev.pointerId));
+  elemento.addEventListener("lostpointercapture", (ev) => {
+    // Transferir captura implícita de filho -> raiz não encerra a pinça.
+    if (ev.target === elemento && !elemento.hasPointerCapture?.(ev.pointerId)) {
+      toques.delete(ev.pointerId);
+      gestos.cancelar(ev.pointerId);
+    }
+  });
   elemento.addEventListener("wheel", (ev) => {
     // Dentro do popover a roda rola o texto dele.
     if (dentro(tela, ev.target)) return;
@@ -473,7 +511,9 @@ export function criarGrafo({
       cancelarAssinatura();
       if (pendente !== null) cancelarQuadro(pendente);
       pendente = null;
-      gestos.reiniciar();
+      perderFoco();
+      for (const tipo of ["pointerup", "pointercancel"]) janela.removeEventListener?.(tipo, fimToque, true);
+      janela.removeEventListener?.("blur", perderFoco);
     },
   };
 

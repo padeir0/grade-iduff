@@ -32,6 +32,7 @@ export function criarAba(app) {
     id: "visualizar",
     titulo: "Visualizar",
     painel,
+    abrirPopover: (codigo) => controle.selecionar(codigo),
     aoAtivar() { controle.ativar(); },
     aoDesativar() { controle.desativar(); },
   };

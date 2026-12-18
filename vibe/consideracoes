@@ -1,0 +1,5 @@
+1. O "X" do balão das disciplinas fica mais bonito se estiver na mesma linha que o título da disciplina, não acima, com mesma altura que a fonte.
+2. O ponto de contato entre a disciplina e a aresta de pré-requisito precisa de uma transição melhor. A borda da disciplina "corta" a aresta e, visualmente, não parece ter conexão com a disciplina. Os pontos de contato de uma mesma face ainda estão muito proximos.
+3. Grades de ADM e Geografia (incluidas no repositório no último commit) não são aceitas por causa do formato do código. Preciso que o menu de grades embutidas suporte um número grande de grades sem ofuscar a visão. Pode ser um drop-down estilo windows 98. Talvez permitindo que eu organize melhor essas grades, colocando, por exemplo, uma "pasta" de grades de cada instituto (adm é do ICHS, quimica, matematica e fisica é do ICEx). Pode seguir o estilo do win98.
+4. O tutorial deve incluir o link de pegar ementas: https://app.uff.br/graduacao/quadrodehorarios/relatorios e de pegar matrizes curriculares https://app.uff.br/iduff/consultaMatrizCurricular.uff no formato aceito pelo site.
+5. O menu de optativas deve ser pesquisável, precisamos de uma searchbox.
