@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Algoritmo de Criação de Grade</title>
+</head>
+<body>
+<main>
+  <p class="sub">Envie o .json da Matriz Curricular.</p>
+  <input id="file" type="file" accept="application/json,.json">
+  <div id="output"></div>
+</main>
+<script>
+  const input = document.getElementById('file');
+  const output = document.getElementById('output');
+  var grade = undefined;
+
+  input.addEventListener('change', async (event) => {
+    const arquivo = event.target.files[0];
+    if (!arquivo) return;
+
+    try {
+      const texto = await arquivo.text();
+      const dados = JSON.parse(texto);
+
+      process(dados);
+    } catch (erro) {
+      console.error('O arquivo não é um JSON válido:', erro);
+    }
+  });
+
+  function unique(disciplinas, field) {
+    let found = {};
+    for (const codigo in disciplinas) {
+      let disciplina = disciplinas[codigo];
+      if (Object.hasOwn(disciplina, field)) {
+        let value = disciplina[field];
+        found[value] = true;
+      }
+    }
+    return keys(found);
+  }
+
+  function process(dados) {
+    if (Object.hasOwn(dados, "disciplinas") == false) {
+      output.innerHTML = "<p>Nenhuma Disciplina.</p>"
+      return;
+    }
+    let disciplinas = dados["disciplinas"];
+    let html = "";
+    for (const codigo in disciplinas) {
+      let disciplina = disciplinas[codigo];
+      html += "<h2>" + codigo + "</h2>\n"
+      html += "<code>"+ JSON.stringify(disciplina, null, 2) + "</code>\n"
+    }
+    output.innerHTML = html;
+    grade = dados;
+  }
+</script>
+</body>
+</html>
