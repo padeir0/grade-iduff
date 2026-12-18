@@ -1,0 +1,116 @@
+.optativas {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  color: var(--g-texto, #000);
+  font-family: var(--g-fonte, sans-serif);
+}
+
+.optativas-lista {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.optativas-secao {
+  margin: 0 0 12px;
+}
+
+.optativas-titulo {
+  font-size: 1rem;
+  margin: 0 0 4px;
+}
+
+.optativas-itens {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  list-style: none;
+  padding: 2px;
+  margin: 0;
+}
+
+.optativas-item {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--g-borda-escura, #808080);
+  background: var(--g-janela, #c0c0c0);
+  cursor: grab;
+}
+
+.optativas-alca {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.optativas-dados {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.optativas-meta,
+.optativas-aviso {
+  font-size: 0.875rem;
+}
+
+.optativas-aviso {
+  border-left: 3px solid #805100;
+  padding-left: 4px;
+}
+
+.optativas-adicionar {
+  min-width: 44px;
+  min-height: 44px;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.optativas-vazio {
+  margin: 4px 0 8px;
+}
+
+.optativas-fantasma {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  max-width: min(75vw, 18rem);
+  max-height: 35vh;
+  overflow: hidden;
+  padding: 8px;
+  z-index: 10000;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+  user-select: none;
+  color: var(--g-texto, #000);
+  background: var(--g-janela, #c0c0c0);
+  border: 2px solid var(--g-borda-escura, #808080);
+  box-shadow: 2px 2px var(--g-borda-clara, #fff);
+  font-family: var(--g-fonte, sans-serif);
+  opacity: 0.88;
+}
+
+@media (max-width: 600px) {
+  .optativas-item {
+    grid-template-columns: 44px minmax(0, 1fr);
+    cursor: auto;
+  }
+
+  .optativas-adicionar {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
