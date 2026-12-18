@@ -1,0 +1,122 @@
+.ed-painel {
+  color: var(--g-texto, #000);
+  font-family: var(--g-fonte, sans-serif);
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 8px;
+}
+.ed-painel p { margin: 0; }
+.ed-painel .g-botao { min-height: 44px; }
+
+/* O centro está no mundo, mas a área de toque e a marca ficam em pixels
+   de tela, graças à escala inversa fornecida pelo renderizador. */
+.ed-alvo {
+  position: absolute;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%) scale(var(--k-inv, 1));
+  transform-origin: center;
+  display: grid;
+  place-items: center;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--g-texto, #000);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+.ed-alvo:focus-visible {
+  outline: 2px solid var(--g-titulo-fundo, #000080);
+  outline-offset: -3px;
+}
+.ed-quina::after,
+.ed-contato::after {
+  content: "";
+  box-sizing: border-box;
+  display: block;
+  width: 12px;
+  height: 12px;
+  background: var(--g-janela, #c0c0c0);
+  border: 2px solid var(--g-borda-escura, #333);
+  box-shadow: inset 1px 1px var(--g-borda-clara, #fff);
+  pointer-events: none;
+}
+.ed-contato { z-index: 1; }
+.ed-contato::after { border-radius: 50%; width: 10px; height: 10px; }
+.ed-alvo--selecionado { z-index: 3; }
+.ed-alvo--selecionado::after {
+  background: var(--g-titulo-fundo, #000080);
+  border-color: var(--g-titulo-texto, #fff);
+  width: 16px;
+  height: 16px;
+}
+
+/* A caixa fica deslocada do vértice inferior direito, para não tomar
+   espaço do rótulo do nó nem dos contatos no centro das faces. */
+.ed-checkbox {
+  z-index: 2;
+  transform: translate(-50%, -50%) scale(var(--k-inv, 1)) translate(14px, 14px);
+  cursor: pointer;
+}
+.ed-checkbox input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.ed-marca {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  background: var(--g-janela, #c0c0c0);
+  border: 2px inset var(--g-borda-escura, #333);
+  color: var(--g-texto, #000);
+  font: bold 17px/1 var(--g-fonte, sans-serif);
+  pointer-events: none;
+}
+.ed-checkbox input:checked + .ed-marca::after { content: "✓"; }
+.ed-checkbox input:focus-visible + .ed-marca {
+  outline: 2px solid var(--g-titulo-fundo, #000080);
+  outline-offset: 2px;
+}
+
+.ed-popover {
+  pointer-events: auto;
+  box-sizing: border-box;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+  width: min(320px, 100%);
+  max-height: min(75vh, 600px);
+  overflow: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  font-family: var(--g-fonte, sans-serif);
+  color: var(--g-texto, #000);
+  background: var(--g-janela, #c0c0c0);
+}
+.ed-titulo { font-size: 1rem; margin: 0; overflow-wrap: anywhere; }
+.ed-codigo { margin: 0; font-size: 0.875rem; overflow-wrap: anywhere; }
+.ed-campo { display: grid; gap: 4px; }
+.ed-campo .g-campo { min-width: 0; width: 100%; min-height: 32px; box-sizing: border-box; }
+.ed-campo input[type="checkbox"] { width: 24px; height: 24px; margin: 0; }
+.ed-campo:has(input[type="checkbox"]) { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.ed-grupo-cor { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ed-amostra { width: 24px; height: 24px; flex: none; border: 1px solid var(--g-borda-escura, #333); }
+.ed-acoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.ed-popover .g-botao { min-height: 44px; }
+.ed-remover { justify-self: start; }
+.ed-erros { margin: 0; padding: 6px 6px 6px 24px; border: 1px solid var(--g-borda-escura, #333); overflow-wrap: anywhere; }
+.ed-erros[hidden] { display: none; }
+@media (max-width: 599px) {
+  .ed-popover { width: 100%; max-height: 60vh; }
+  .ed-campo .g-campo { min-height: 44px; font-size: 16px; }
+}
