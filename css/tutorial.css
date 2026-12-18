@@ -1,0 +1,105 @@
+/* A camada cobre até o recorte: a grade é visível, nunca interativa. */
+.tutorial-camada {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  overflow: hidden;
+  pointer-events: auto;
+  overscroll-behavior: none;
+  font-family: var(--g-fonte, Arial, sans-serif);
+  color: var(--g-texto, #000);
+}
+
+.tutorial-sem-recorte {
+  background: rgba(0, 0, 0, .53);
+}
+
+.tutorial-recorte {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #fff3a0;
+  box-shadow: 0 0 0 200vmax rgba(0, 0, 0, .53);
+  pointer-events: none;
+}
+
+.tutorial-area {
+  position: absolute;
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  pointer-events: none;
+}
+
+.tutorial-balao {
+  position: absolute;
+  box-sizing: border-box;
+  width: min(24rem, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  background: #ffffe1;
+  border: 2px solid var(--g-borda-escura, #404040);
+  border-top-color: var(--g-borda-clara, #fff);
+  border-left-color: var(--g-borda-clara, #fff);
+  box-shadow: 2px 2px 0 #000;
+  padding: 12px;
+  font-size: 1rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.tutorial-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tutorial-cabecalho h2 {
+  font-size: inherit;
+  margin: 0;
+}
+
+.tutorial-contador {
+  font-variant-numeric: tabular-nums;
+}
+
+.tutorial-texto, .tutorial-aviso {
+  margin: 10px 0;
+}
+
+.tutorial-aviso, .tutorial-detalhes {
+  font-size: .9rem;
+}
+
+.tutorial-detalhes summary {
+  cursor: pointer;
+}
+
+.tutorial-detalhes ul {
+  padding-left: 1.25em;
+}
+
+.tutorial-controles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.tutorial-botao {
+  min-height: 44px;
+  padding: 4px 8px;
+  flex: 1 1 auto;
+  color: var(--g-texto, #000);
+  font: inherit;
+}
+
+.tutorial-camada [hidden] {
+  display: none !important;
+}
+
+.tutorial-botao:focus-visible, .tutorial-detalhes summary:focus-visible {
+  outline: 2px solid var(--g-titulo-fundo, #000080);
+  outline-offset: 2px;
+}
