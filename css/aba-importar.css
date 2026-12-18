@@ -1,0 +1,136 @@
+/* css/aba-importar.css (trilha 07)
+   Só layout da aba Importar/Exportar e do modal de tipo. Cores, bordas e fonte
+   vêm do tema da casca (`--g-*`), sempre com fallback: se `tema.css` faltar, a
+   aba continua legível. Os botões e campos usam as classes `.g-botao`,
+   `.g-campo`, `.g-lista`, `.g-janela` e `.g-barra-titulo` do tema. */
+
+.aba-importar [hidden],
+.aba-importar-modal__fundo [hidden] {
+  display: none !important;
+}
+
+.aba-importar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 12px 12px;
+  font-family: var(--g-fonte, system-ui, sans-serif);
+  color: var(--g-texto, #000);
+  overflow-wrap: anywhere; /* nomes de curso e de arquivo longos não estouram a largura */
+}
+
+.aba-importar__secao {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--g-borda-escura, #808080);
+}
+
+.aba-importar__secao:last-of-type {
+  border-bottom: 0;
+}
+
+.aba-importar__titulo {
+  margin: 0;
+  font-size: 1em;
+  font-weight: bold;
+}
+
+.aba-importar__nota {
+  margin: 0;
+  font-size: 0.9em;
+}
+
+.aba-importar__nota:empty {
+  display: none;
+}
+
+.aba-importar__linha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Alvos de toque de pelo menos 44 px (spec §5.11). */
+.aba-importar__botao,
+.aba-importar__grade,
+.aba-importar__arquivo,
+.aba-importar-modal .g-botao {
+  min-height: 44px;
+  padding: 6px 12px;
+  box-sizing: border-box;
+  cursor: pointer;
+  color: var(--g-texto, #000);
+  font: inherit;
+}
+
+.aba-importar__botao:disabled,
+.aba-importar__grade:disabled,
+.aba-importar__arquivo:disabled {
+  cursor: default;
+  color: var(--g-borda-escura, #808080);
+}
+
+.aba-importar__botao {
+  align-self: flex-start;
+}
+
+.aba-importar__botao--perigo {
+  font-weight: bold;
+}
+
+/* Lista de grades: um botão largo por grade, curso e código na mesma linha
+   quando cabe. */
+.aba-importar__grades {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aba-importar__grade {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  width: 100%;
+  text-align: left;
+}
+
+.aba-importar__codigo {
+  font-size: 0.85em;
+  opacity: 0.8;
+}
+
+.aba-importar__arquivo {
+  width: 100%;
+  background: var(--g-janela, #c0c0c0);
+}
+
+/* Aviso de "solte aqui", sobre a página inteira enquanto a aba está ativa. Não
+   captura eventos: o `drop` precisa chegar ao elemento de baixo. */
+.aba-importar__soltar {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--g-titulo-texto, #fff);
+  font-weight: bold;
+  font-size: 1.3rem;
+}
+.aba-importar__soltar--ativo { display: flex; }
+.aba-importar-modal__fundo { position: fixed; inset: 0; z-index: 1501; background: rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; padding: 12px; }
+.aba-importar-modal { width: min(420px,100%); max-height: 90vh; overflow: auto; }
+.aba-importar-modal__corpo { padding: 10px; }
+.aba-importar-modal__arquivo { overflow-wrap: anywhere; }
+.aba-importar-modal__opcoes { display: grid; gap: 6px; }
+.aba-importar-modal__opcao { display: flex; gap: 8px; align-items: center; min-height: 44px; cursor: pointer; }
+.aba-importar-modal__botoes { display: flex; justify-content: end; gap: 8px; margin-top: 12px; }
