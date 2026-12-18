@@ -19,6 +19,7 @@ export function criarGestosEdicao(app) {
     s.longo?.cancelar();
     sessao = null;
     if (raiz.hasPointerCapture(s.id)) raiz.releasePointerCapture(s.id);
+    s.op.aoEncerrar?.();
   }
 
   function cancelarRascunho(s) {

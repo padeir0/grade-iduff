@@ -154,20 +154,26 @@ function verificarReorganizacao(grade, mapa, contexto) {
   }
 }
 
-test("propriedades de reorganizar em 250 grades sorteadas", () => {
+function testarAmbos(nome, fn) {
+  for (const algoritmo of ["simultaneo", "incremental"]) {
+    test(`${nome} (${algoritmo})`, () => fn({ ...OPC, algoritmo }));
+  }
+}
+
+testarAmbos("propriedades de reorganizar em 250 grades sorteadas", (opcoes) => {
   const aleatorio = prng(1234567);
   for (let caso = 0; caso < 250; caso++) {
     const n = 3 + Math.floor(aleatorio() * 40);
     const periodos = 2 + Math.floor(aleatorio() * 7);
     const g = gradeAleatoria(aleatorio, n, periodos);
     const contexto = `caso ${caso} (n=${n}, periodos=${periodos})`;
-    const m = reorganizar(g, OPC);
+    const m = reorganizar(g, opcoes);
     verificarReorganizacao(g, m, contexto);
-    assert.deepEqual([...reorganizar(g, OPC).entries()], [...m.entries()], `${contexto}: determinismo`);
+    assert.deepEqual([...reorganizar(g, opcoes).entries()], [...m.entries()], `${contexto}: determinismo`);
   }
 });
 
-test("propriedades de posicionar com metade dos nós fixos em posições arbitrárias (250 grades)", () => {
+testarAmbos("propriedades de posicionar com metade dos nós fixos em posições arbitrárias (250 grades)", (opcoes) => {
   const aleatorio = prng(7654321);
   for (let caso = 0; caso < 250; caso++) {
     const n = 4 + Math.floor(aleatorio() * 35);
@@ -192,22 +198,22 @@ test("propriedades de posicionar com metade dos nós fixos em posições arbitr�
       g.disciplinas[c].view = { noGrafo: true, x: p.x, y: p.y, arestas: {} };
     }
 
-    const m = posicionar(g, OPC);
+    const m = posicionar(g, opcoes);
     const livres = Object.keys(g.disciplinas).filter((c) => !fixos.has(c));
     assert.deepEqual([...m.keys()], livres, `${contexto}: só os sem posição, na ordem do JSON`);
     for (const p of m.values()) assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y));
     assertSemSobreposicao([...fixos.values(), ...m.values()], contexto);
-    assert.deepEqual([...posicionar(g, OPC).entries()], [...m.entries()], `${contexto}: determinismo`);
+    assert.deepEqual([...posicionar(g, opcoes).entries()], [...m.entries()], `${contexto}: determinismo`);
   }
 });
 
-test("posicionar depois de aplicar o resultado não tem mais nada a posicionar", () => {
+testarAmbos("posicionar depois de aplicar o resultado não tem mais nada a posicionar", (opcoes) => {
   const aleatorio = prng(99);
   const g = gradeAleatoria(aleatorio, 30, 6);
   for (const d of Object.values(g.disciplinas)) d.view = { noGrafo: true };
-  const m = posicionar(g, OPC);
+  const m = posicionar(g, opcoes);
   for (const [c, p] of m) g.disciplinas[c].view = { noGrafo: true, x: p.x, y: p.y, arestas: {} };
-  assert.equal(posicionar(g, OPC).size, 0);
+  assert.equal(posicionar(g, opcoes).size, 0);
 });
 
 // ---------- grades reais ----------
@@ -217,20 +223,20 @@ const carregar = (nome) =>
   validarGrade(readFileSync(new URL(`../../data/matriz-json/${nome}.json`, import.meta.url), "utf8")).grade;
 
 for (const nome of ARQUIVOS) {
-  test(`${nome}.json: layout das obrigatórias e de todas as disciplinas, sem sobreposição`, () => {
+  testarAmbos(`${nome}.json: layout das obrigatórias e de todas as disciplinas, sem sobreposição`, (opcoes) => {
     // Como vem do conversor: só as obrigatórias entram no grafo (view ausente).
     const g = carregar(nome);
     const obrigatorias = Object.values(g.disciplinas).filter((d) => d.tipo === "obrigatoria").length;
-    const m = reorganizar(g, OPC);
+    const m = reorganizar(g, opcoes);
     assert.equal(m.size, obrigatorias);
     verificarReorganizacao(g, m, `${nome} (obrigatórias)`);
     // Sem posições, posicionar e reorganizar coincidem.
-    assert.deepEqual([...posicionar(g, OPC).entries()], [...m.entries()]);
+    assert.deepEqual([...posicionar(g, opcoes).entries()], [...m.entries()]);
 
     // Estressa com tudo no grafo: optativas e eletivas incluídas.
     const g2 = carregar(nome);
     for (const d of Object.values(g2.disciplinas)) d.view = { noGrafo: true };
-    const todas = reorganizar(g2, OPC);
+    const todas = reorganizar(g2, opcoes);
     assert.equal(todas.size, Object.keys(g2.disciplinas).length);
     verificarReorganizacao(g2, todas, `${nome} (todas)`);
   });

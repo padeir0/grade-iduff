@@ -108,3 +108,21 @@ export function contatosNoAlvo(contatos, ponto, zoom, tamanho = 44) {
     Math.abs(c.x - ponto.x) * zoom <= raio &&
     Math.abs(c.y - ponto.y) * zoom <= raio);
 }
+
+// A distribuição é uma transformação global em torno de (0,0). As quinas
+// manuais de arestas desenhadas sofrem a mesma transformação; faces e quinas
+// automáticas permanecem intactas. Metadados ocultos não participam da ação.
+export function aplicarDistribuicao(grade, { fator, posicoes }) {
+  if (fator === 1) return;
+  for (const [codigo, ponto] of posicoes) moverNo(grade, codigo, ponto);
+  for (const codigo of posicoes.keys()) {
+    for (const [mae, aresta] of Object.entries(grade.disciplinas[codigo].view.arestas ?? {})) {
+      if (!posicoes.has(mae) || !Array.isArray(aresta.quinas)) continue;
+      aresta.quinas = aresta.quinas.map(([x, y]) => {
+        const ponto = { x: x * fator, y: y * fator };
+        exigirPonto(ponto);
+        return [ponto.x, ponto.y];
+      });
+    }
+  }
+}

@@ -132,3 +132,19 @@
      deliberadamente reduzido para liberar o centro do nó. */
   .ed-checkbox { --ed-teto: 44px; }
 }
+
+.ed-painel .ed-campo .g-campo { min-height: 44px; max-width: 100%; }
+.ed-painel [aria-pressed="true"] { border-style: inset; font-weight: bold; }
+.grafo__ferramentas > .ed-guia-snap {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  font-size: max(14px, calc(12px * var(--k-inv, 1)));
+  line-height: 1.2;
+  padding: 2px 5px;
+  border: 1px dashed #222;
+  background: #ffffe1;
+  color: #222;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 4;
+}

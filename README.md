@@ -58,3 +58,23 @@ A raiz contém `curso`, `grade`, `periodos`, `maximoPeriodos` e `disciplinas` (m
 - Atividades complementares (AC) não são nós nem contam em `chConcluida`; regras de média/VS e futuros limites de CH são provisórios. Co-requisito conta como concluído **ou** cursado junto.
 - Roteamento ortogonal não evita outros nós; waypoints manuais ficam fixos quando o nó se move. O layout atual preserva a ordem dentro da coluna; aperfeiçoamentos estão planejados em `vibe/13-new-features.md`.
 - A geometria de contato, as áreas de toque e a rolagem após a integração ainda precisam de verificação em aparelhos reais. PDF depende de acesso ao CDN; quando indisponível, use os JSONs.
+
+### Organização manual e layout alternativo
+
+Na aba **Editar**, o encaixe fica ligado por padrão: arrastar uma disciplina
+muda somente sua coluna de planejamento visual, nunca seu período oficial.
+Desligue **Encaixe** para posicionar livremente. A régua usa a origem e o
+espaçamento canônicos do layout automático; não se estende apenas à duração
+da matriz. **Expandir** e **Contrair** modificam as distâncias reais entre
+os nós, preservam suas dimensões e transformam as quinas manuais conectadas.
+A contração não cria novas sobreposições; as posições persistem no JSON.
+A régua de encaixe permanece fixa mesmo após uma dilatação.
+
+**Reorganizar** continua usando o algoritmo simultâneo por padrão, mas pode
+usar o incremental por período em caráter experimental. Ambos substituem
+posições, faces e quinas após confirmação. Para comparar as quatro matrizes
+existentes, sirva o repositório por HTTP e abra
+`vibe-scratch/comparar-layout.html`.
+
+O tutorial aceita opcionalmente uma imagem estática autorizada em
+`assets/tutorial/clippy.png`; sem esse arquivo funciona normalmente.

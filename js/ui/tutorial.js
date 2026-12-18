@@ -69,7 +69,17 @@ export function iniciarTutorial(app) {
   });
   tentar.hidden = true;
   controles.append(voltar, avancar, tentar, pular);
-  balao.append(cabecalho, texto, aviso, detalhes, controles);
+  // Ativo opcional, local e fornecido pelo autor. A ausência do arquivo
+  // (inclusive em uma publicação antiga) não deixa ícone quebrado nem lacuna.
+  const corpo = elemento("div", "tutorial-corpo");
+  const assistente = elemento("img", "tutorial-assistente");
+  assistente.alt = "";
+  assistente.hidden = true;
+  assistente.addEventListener("load", () => { assistente.hidden = false; });
+  assistente.addEventListener("error", () => { assistente.hidden = true; });
+  corpo.append(assistente, texto);
+  assistente.src = "assets/tutorial/clippy.png";
+  balao.append(cabecalho, corpo, aviso, detalhes, controles);
   area.append(balao);
   raiz.append(recorte, area);
   document.body.append(raiz);

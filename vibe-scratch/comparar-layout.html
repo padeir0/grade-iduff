@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comparação dos layouts — Grade UFF</title>
+<style>
+body { font: 15px system-ui, sans-serif; background: #c0c0c0; color: #111; margin: 16px; }
+main { display: grid; gap: 16px; }
+.paineis { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+figure { margin: 0; background: white; border: 1px solid #333; padding: 8px; }
+figcaption { margin-bottom: 6px; }
+svg { width: 100%; height: auto; display: block; background: #008080; }
+@media (max-width: 760px) { .paineis { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<h1>Layout simultâneo × incremental por período</h1>
+<p>Mesmas disciplinas obrigatórias e mesmas escalas por curso. Cruzamentos são interseções
+interiores perpendiculares entre segmentos de arestas distintas (não contam contatos,
+sobreposições colineares ou quinas). Altura e comprimento em unidades de mundo; tempo mediano
+de 15 execuções do layout, sem renderização.</p>
+<main id="fichas"></main>
+<script type="module">
+import { compararLayout } from "./medir-layout.js";
+import { LADO_NO } from "../js/core/rota.js";
+import { corPadrao } from "../js/core/paleta.js";
+const fichas = document.querySelector("#fichas");
+const e = (tag, texto) => { const el = document.createElement(tag); if (texto) el.textContent = texto; return el; };
+const svg = (tag, attrs, pai) => {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, v);
+  if (pai) pai.append(el);
+  return el;
+};
+for (const nome of ["matematica", "fisica", "quimica_bacharelado", "quimica_licenciatura"]) {
+  try {
+    const res = await fetch("../data/matriz-json/" + nome + ".json");
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const grade = await res.json();
+    const resultados = ["simultaneo","incremental"].map(a => compararLayout(grade,a));
+    const pontos = resultados.flatMap(r => [...r.posicoes.values(), ...r.rotas.flatMap(r => r.pontos.map(([x,y])=>({x,y})))] );
+    const margem = LADO_NO/2 + 20;
+    const x = Math.min(...pontos.map(p=>p.x))-margem, y = Math.min(...pontos.map(p=>p.y))-margem;
+    const w = Math.max(...pontos.map(p=>p.x))+margem-x, h = Math.max(...pontos.map(p=>p.y))+margem-y;
+    const secao = e("section"), paineis = e("div"); paineis.className = "paineis";
+    secao.append(e("h2", grade.curso + " · " + grade.grade), paineis);
+    for (const [i, r] of resultados.entries()) {
+      const f = e("figure");
+      const m = r.metricas;
+      f.append(e("figcaption", (i ? "Incremental" : "Simultâneo") + ": " +
+        m.cruzamentos + " cruzamentos · altura " + m.altura.toFixed(1) +
+        " · comprimento " + m.comprimento.toFixed(1) + " · " + m.ms.toFixed(2) + " ms"));
+      const desenho = svg("svg", { viewBox: [x,y,w,h].join(" "), role: "img", "aria-label": i?"Grafo incremental":"Grafo simultâneo" }, f);
+      for (const rota of r.rotas) svg("polyline", {
+        points: rota.pontos.map(p=>p.join(",")).join(" "), fill:"none", stroke:"#233", "stroke-width":4,
+        ...(rota.tipo==="co"?{"stroke-dasharray":"8 6"}:{})
+      }, desenho);
+      for (const [codigo, p] of r.posicoes) {
+        const g = svg("g", {}, desenho);
+        svg("rect",{x:p.x-LADO_NO/2,y:p.y-LADO_NO/2,width:LADO_NO,height:LADO_NO,fill:corPadrao(codigo),stroke:"#222","stroke-width":2},g);
+        const t = svg("text",{x:p.x,y:p.y,"text-anchor":"middle","font-size":15,fill:"#111"},g); t.textContent=codigo;
+        svg("title",{},g).textContent=grade.disciplinas[codigo].nome;
+      }
+      paineis.append(f);
+    }
+    fichas.append(secao);
+  } catch (erro) { fichas.append(e("p", nome + ": " + erro.message)); }
+}
+</script>
+</body>
+</html>

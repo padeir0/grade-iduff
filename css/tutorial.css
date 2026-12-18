@@ -103,3 +103,10 @@
   outline: 2px solid var(--g-titulo-fundo, #000080);
   outline-offset: 2px;
 }
+
+.tutorial-corpo { display: flex; align-items: flex-start; gap: 8px; }
+.tutorial-assistente { width: min(64px, 20%); height: auto; max-height: 80px; object-fit: contain; flex: none; margin-top: 10px; }
+.tutorial-corpo .tutorial-texto { min-width: 0; flex: 1; }
+@media (max-width: 420px), (max-height: 420px) {
+  .tutorial-assistente { width: 44px; max-height: 52px; }
+}

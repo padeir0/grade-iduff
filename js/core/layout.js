@@ -58,6 +58,26 @@ import { isotonicaComFixos } from "./layout-isotonica.js";
 // (stub de saída + trecho + stub de chegada); 5 dá uma sobra de um `stub`.
 export const FOLGA_COLUNAS_STUBS = 5;
 
+// A origem canônica não depende da grade, do zoom ou de posições editadas.
+export const ORIGEM_COLUNAS = 0;
+export const FATOR_DISTRIBUICAO = 1.15;
+
+export function passoColunas(opcoes) {
+  return exigirMedida(opcoes, "lado", "passoColunas") +
+    FOLGA_COLUNAS_STUBS * exigirMedida(opcoes, "stub", "passoColunas");
+}
+
+// Índice público começa em 1. Sem teto acadêmico: mover para a coluna 20
+// continua sendo uma alteração de view, não de periodo.
+export function encaixarColuna(x, opcoes) {
+  if (!Number.isFinite(x)) throw new TypeError("Coordenada x inválida.");
+  const passo = passoColunas(opcoes);
+  const indice = Math.max(1, 1 + Math.round((x - ORIGEM_COLUNAS) / passo));
+  const destino = ORIGEM_COLUNAS + (indice - 1) * passo;
+  if (!Number.isFinite(destino)) throw new RangeError("Coluna fora da faixa numérica.");
+  return { indice, x: destino };
+}
+
 // Folga vertical mínima entre dois quadrados da mesma coluna, em múltiplos de
 // `stub`: cabe o stub de uma aresta que sai por baixo e o de outra que entra por
 // cima. Também é a folga usada para desviar de nós fixos e nas buscas de lugar
@@ -373,7 +393,8 @@ function calcular(grade, opcoes, reorganizando, funcao) {
 
   const folga = FOLGA_NOS_STUBS * stub;
   const passoVertical = lado + folga;
-  const passoColunas = lado + FOLGA_COLUNAS_STUBS * stub;
+  const passoHorizontal = passoColunas(opcoes);
+  const incremental = opcoes.algoritmo === "incremental";
 
   const indice = new Map(nos.map((no, i) => [no.codigo, i]));
   const vizinhos = montarVizinhos(nos, indice);
@@ -394,7 +415,7 @@ function calcular(grade, opcoes, reorganizando, funcao) {
   }
   const xDaColuna = (c) => {
     const xs = xsFixos.get(c);
-    if (xs === undefined) return c * passoColunas;
+    if (xs === undefined) return ORIGEM_COLUNAS + c * passoHorizontal;
     const ordenados = [...xs].sort((a, b) => a - b);
     return ordenados[(ordenados.length - 1) >> 1];
   };
@@ -480,6 +501,9 @@ function calcular(grade, opcoes, reorganizando, funcao) {
       let q = 0;
       for (const j of vizinhos[i]) {
         if (blocoDe[j] === bloco) continue;
+        // Fixos são âncoras mesmo se pertencerem a uma coluna futura.
+        // Nós livres futuros ainda não foram simulados e não atraem esta coluna.
+        if (incremental && ehLivre[j] && colunaDe[j] > bloco.coluna) continue;
         s += nosY[j];
         q++;
       }
@@ -497,28 +521,56 @@ function calcular(grade, opcoes, reorganizando, funcao) {
       return amortecer ? bloco.centro + AMORTECIMENTO * (desejo - bloco.centro) : desejo;
     });
 
-  for (const coluna of colunas.values()) {
-    coluna.vaos =
-      coluna.obstaculos.length === 0
-        ? coluna.blocos.map(() => 0)
-        : atribuirVaos(coluna.blocos, alvosDaColuna(coluna, false), coluna.obstaculos, passoVertical);
-  }
-
-  // Varreduras alternadas, esquerda -> direita e direita -> esquerda.
-  const ordemColunas = [...colunas.keys()].sort((a, b) => a - b);
-  for (let iteracao = 0; iteracao < ITERACOES_MAX; iteracao++) {
-    const ordem = iteracao % 2 === 0 ? ordemColunas : [...ordemColunas].reverse();
+  const atribuir = (coluna) => {
+    coluna.vaos = coluna.obstaculos.length === 0
+      ? coluna.blocos.map(() => 0)
+      : atribuirVaos(coluna.blocos, alvosDaColuna(coluna, false), coluna.obstaculos, passoVertical);
+  };
+  const simularColuna = (coluna, alvos) => {
+    const centros = resolverColuna(coluna, alvos, passoVertical);
     let movimento = 0;
-    for (const c of ordem) {
+    coluna.blocos.forEach((bloco, b) => {
+      movimento = Math.max(movimento, Math.abs(centros[b] - bloco.centro));
+      bloco.centro = centros[b];
+      aplicar(bloco);
+    });
+    return movimento;
+  };
+  const ordemColunas = [...colunas.keys()].sort((a, b) => a - b);
+  if (incremental) {
+    const resolvidos = [];
+    // A primeira coluna livre parte da disposição inicial. Se houver âncoras,
+    // também precisa respeitá-las. As seguintes só veem vizinhos já fixados
+    // (ou da própria coluna) e nunca alteram uma coluna anterior.
+    for (const c of ordemColunas) {
       const coluna = colunas.get(c);
-      const centros = resolverColuna(coluna, alvosDaColuna(coluna, true), passoVertical);
-      coluna.blocos.forEach((bloco, b) => {
-        movimento = Math.max(movimento, Math.abs(centros[b] - bloco.centro));
-        bloco.centro = centros[b];
-        aplicar(bloco);
-      });
+      coluna.obstaculos.push(...resolvidos
+        .filter((p) => Math.abs(p.x - coluna.x) < lado + folga)
+        .map((p) => p.y));
+      coluna.obstaculos.sort((a, b) => a - b);
+      const primeira = c === ordemColunas[0] && fixos.length === 0;
+      atribuir(coluna);
+      if (!primeira) {
+        for (let i = 0; i < ITERACOES_MAX; i++) {
+          if (simularColuna(coluna, alvosDaColuna(coluna, true)) < LIMIAR_PARADA) break;
+        }
+      }
+      for (const bloco of coluna.blocos) for (const i of bloco.membros) {
+        resolvidos.push({ x: coluna.x, y: nosY[i] });
+      }
     }
-    if (movimento < LIMIAR_PARADA) break;
+  } else {
+    for (const coluna of colunas.values()) atribuir(coluna);
+    // Varreduras alternadas, esquerda -> direita e direita -> esquerda.
+    for (let iteracao = 0; iteracao < ITERACOES_MAX; iteracao++) {
+      const ordem = iteracao % 2 === 0 ? ordemColunas : [...ordemColunas].reverse();
+      let movimento = 0;
+      for (const c of ordem) {
+        const coluna = colunas.get(c);
+        movimento = Math.max(movimento, simularColuna(coluna, alvosDaColuna(coluna, true)));
+      }
+      if (movimento < LIMIAR_PARADA) break;
+    }
   }
 
   // Rede de segurança: com fixos em posições arbitrárias, uma coluna nova pode
@@ -583,4 +635,43 @@ export function posicaoLivre(grade, ponto, opcoes) {
   const folga = opcoes.stub === undefined ? lado * FOLGA_LIVRE_FRACAO
     : 2 * exigirMedida(opcoes, "stub", "posicaoLivre");
   return procurarLivre(ocupados, ponto, lado, folga);
+}
+
+// Calcula uma dilatação/contração em torno da origem do mundo. Não altera a
+// grade, nem as medidas do quadrado. A contração é limitada pela distância de
+// Chebyshev de cada par antes separado; sobreposições prévias não são sanadas
+// por uma operação de densidade e nunca impõem uma expansão inesperada.
+export function distribuir(grade, fator, opcoes) {
+  exigirGrade(grade, "distribuir");
+  const lado = exigirMedida(opcoes, "lado", "distribuir");
+  if (!Number.isFinite(fator) || fator <= 0) throw new TypeError("Fator inválido.");
+  const nos = lerNos(grade).filter((no) => no.posicionado);
+  if (nos.length < 2) fator = 1;
+  if (fator < 1) {
+    for (let i = 0; i < nos.length; i++) for (let j = 0; j < i; j++) {
+      const distancia = Math.max(Math.abs(nos[i].x - nos[j].x), Math.abs(nos[i].y - nos[j].y));
+      if (distancia >= lado) fator = Math.max(fator, lado / distancia);
+    }
+  }
+  const escala = (f) => new Map(nos.map((no) => [no.codigo, { x: no.x * f, y: no.y * f }]));
+  let posicoes = escala(fator);
+  // Uma igualdade geométrica no limite pode virar sobreposição pela
+  // aritmética de ponto flutuante. A verificação usa as coordenadas reais.
+  const colisaoNova = (pontos) => {
+    for (let i = 0; i < nos.length; i++) for (let j = 0; j < i; j++) {
+      const a = nos[i], b = nos[j], p = pontos.get(a.codigo), q = pontos.get(b.codigo);
+      if ((Math.abs(a.x - b.x) >= lado || Math.abs(a.y - b.y) >= lado) &&
+          Math.abs(p.x - q.x) < lado && Math.abs(p.y - q.y) < lado) return true;
+    }
+    return false;
+  };
+  if (colisaoNova(posicoes)) {
+    fator = fator < 1 ? Math.min(1, fator + 1e-12) : 1;
+    posicoes = escala(fator);
+    if (colisaoNova(posicoes)) { fator = 1; posicoes = escala(1); }
+  }
+  if ([...posicoes.values()].some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))) {
+    throw new RangeError("Distribuição fora da faixa numérica.");
+  }
+  return { fator, posicoes };
 }

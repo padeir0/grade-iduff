@@ -2,9 +2,9 @@ import {
   LADO_NO, STUB, inserirQuina, moverQuina, removerQuina, definirFace,
   encaixarFace, completarArestas,
 } from "../core/rota.js";
-import { reorganizar } from "../core/layout.js";
+import { reorganizar, encaixarColuna, distribuir, FATOR_DISTRIBUICAO } from "../core/layout.js";
 import {
-  marcarConcluida, moverNo, aplicarReorganizacao, contatosNoAlvo,
+  marcarConcluida, moverNo, aplicarReorganizacao, aplicarDistribuicao, contatosNoAlvo,
 } from "../core/edicao.js";
 import { criarGestosEdicao } from "./editar-gestos.js";
 import { mostrarEditor } from "./editar-popover.js";
@@ -33,9 +33,27 @@ export function criarAba(app) {
   const painel = elemento("div", "ed-painel");
   const btnReorganizar = botao("Reorganizar");
   btnReorganizar.dataset.ui = "btn-reorganizar";
+  const btnSnap = botao("Encaixe: ligado");
+  btnSnap.dataset.ui = "btn-snap";
+  btnSnap.setAttribute("aria-pressed", "true");
+  const btnExpandir = botao("Expandir");
+  btnExpandir.dataset.ui = "btn-expandir";
+  const btnContrair = botao("Contrair");
+  btnContrair.dataset.ui = "btn-contrair";
+  const linhaDistribuicao = elemento("div", "ed-acoes");
+  linhaDistribuicao.append(btnSnap, btnExpandir, btnContrair);
+  const algoritmo = elemento("select", "g-campo");
+  algoritmo.dataset.ui = "ed-algoritmo-layout";
+  for (const [valor, nome] of [["simultaneo", "Simultâneo (atual)"], ["incremental", "Incremental por período"]]) {
+    const option = elemento("option", "", nome);
+    option.value = valor;
+    algoritmo.append(option);
+  }
+  const campoAlgoritmo = elemento("label", "ed-campo");
+  campoAlgoritmo.append(elemento("span", "", "Layout ao reorganizar"), algoritmo);
   painel.append(elemento("p", "", "Arraste disciplinas, quinas e contatos. Toque numa aresta para criar uma quina; botão direito ou toque longo para removê-la."),
     elemento("p", "", "Clique na disciplina para editar; use o checkbox para marcar como concluída."),
-    btnReorganizar);
+    linhaDistribuicao, campoAlgoritmo, btnReorganizar);
 
   const gestos = criarGestosEdicao(app);
   let ativo = false;
@@ -45,6 +63,42 @@ export function criarAba(app) {
   let selecionado = null;
   let reorganizando = false;
   let contatos = [];
+  let snap = true;
+  let alvoSnap = null;
+  const medidas = { lado: LADO_NO, stub: STUB };
+  function atualizarBotoes() {
+    const grade = estado.grade;
+    const bloqueado = !grade || reorganizando || estado.emGesto;
+    const varios = Object.values(grade?.disciplinas ?? {}).filter(desenhado).length > 1;
+    btnSnap.disabled = algoritmo.disabled = btnReorganizar.disabled = bloqueado;
+    btnExpandir.disabled = btnContrair.disabled = bloqueado || !varios;
+  }
+
+  btnSnap.addEventListener("click", () => {
+    if (!ativo || gestos.ocupado || estado.emGesto) return;
+    snap = !snap;
+    btnSnap.textContent = `Encaixe: ${snap ? "ligado" : "desligado"}`;
+    btnSnap.setAttribute("aria-pressed", String(snap));
+  });
+
+  function alterarDistribuicao(fator, rotulo) {
+    if (!ativo || !estado.grade || gestos.ocupado || estado.emGesto || reorganizando) return;
+    try {
+      const resultado = distribuir(estado.grade, fator, medidas);
+      if (resultado.fator === 1) {
+        mensagens.discreto("Não há espaço para contrair mais a distribuição.");
+        return;
+      }
+      acao(rotulo, (g) => aplicarDistribuicao(g, resultado));
+    } catch (erro) { mensagens.discreto(erroMensagem(erro)); }
+  }
+  btnExpandir.addEventListener("click", () => alterarDistribuicao(FATOR_DISTRIBUICAO, "Expandir distribuição"));
+  btnContrair.addEventListener("click", () => alterarDistribuicao(1 / FATOR_DISTRIBUICAO, "Contrair distribuição"));
+
+  function ocultarAlvoSnap() {
+    alvoSnap = null;
+    camada.querySelector('[data-ui="ed-alvo-snap"]')?.remove();
+  }
 
   function fecharPopover() {
     const atual = popover;
@@ -91,11 +145,16 @@ export function criarAba(app) {
     return gestos.iniciar(ev, {
       rotulo: "Mover disciplina",
       arrastar(p) {
-        return (g) => moverNo(g, codigo, {
-          x: original.x + p.x - inicio.x, y: original.y + p.y - inicio.y,
-        });
+        const destino = { x: original.x + p.x - inicio.x, y: original.y + p.y - inicio.y };
+        if (snap) {
+          const coluna = encaixarColuna(destino.x, medidas);
+          destino.x = coluna.x;
+          alvoSnap = { ...destino, indice: coluna.indice };
+        }
+        return (g) => moverNo(g, codigo, destino);
       },
       clicar() { abrirEditor(codigo); },
+      aoEncerrar: ocultarAlvoSnap,
     });
   }
 
@@ -272,7 +331,7 @@ export function criarAba(app) {
 
   function reconstruir({ grade, rotas }) {
     if (!ativo) return;
-    btnReorganizar.disabled = !grade || reorganizando;
+    atualizarBotoes();
     const foco = camada.contains(document.activeElement) ? document.activeElement.dataset : null;
     const fragmento = document.createDocumentFragment();
     contatos = [];
@@ -290,6 +349,13 @@ export function criarAba(app) {
     for (const [codigo, d] of Object.entries(grade?.disciplinas ?? {})) {
       if (desenhado(d)) fragmento.append(checkbox(codigo, d));
     }
+    if (alvoSnap) {
+      const guia = posicionar(elemento("span", "ed-guia-snap", `Coluna ${alvoSnap.indice}`),
+        alvoSnap.x, alvoSnap.y - LADO_NO / 2);
+      guia.dataset.ui = "ed-alvo-snap";
+      guia.setAttribute("aria-hidden", "true");
+      fragmento.append(guia);
+    }
     camada.replaceChildren(fragmento);
     if (foco?.ui) {
       // Não interpolar códigos importados em seletor CSS. Restitui foco de
@@ -305,7 +371,7 @@ export function criarAba(app) {
     if (!ativo || !original || gestos.ocupado || reorganizando) return;
     const token = geracao;
     reorganizando = true;
-    btnReorganizar.disabled = true;
+    atualizarBotoes();
     try {
       const sim = await mensagens.confirmar({
         titulo: "Reorganizar a grade?",
@@ -314,11 +380,11 @@ export function criarAba(app) {
       });
       if (!sim || !ativo || geracao !== token || estado.grade !== original || gestos.ocupado) return;
       acao("Reorganizar grade", (g) => {
-        const posicoes = reorganizar(g, { lado: LADO_NO, stub: STUB });
+        const posicoes = reorganizar(g, { ...medidas, algoritmo: algoritmo.value });
         aplicarReorganizacao(g, posicoes, { completarArestas });
       });
     } catch (erro) { mensagens.discreto(erroMensagem(erro)); }
-    finally { reorganizando = false; btnReorganizar.disabled = !estado.grade; }
+    finally { reorganizando = false; atualizarBotoes(); }
   });
 
   return {
@@ -332,6 +398,7 @@ export function criarAba(app) {
       offRenderizar = grafo.aoRenderizar(reconstruir);
       offEstado = estado.aoMudar(({ origem }) => {
         if (origem !== "persistencia") fecharPopover();
+        atualizarBotoes();
         if (origem === "abrir" || origem === "limpar") {
           selecionado = null;
           gestos.cancelar();
