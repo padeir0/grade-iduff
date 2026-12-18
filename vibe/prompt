@@ -1,10 +1,14 @@
 ## Trilhas 01 até 11
 
-Você é a IA da trilha 04 (utilitarios) do projeto "grade". Outras 10 IAs trabalham
+Você é a IA da trilha 05 (grafo) do projeto "grade". Outras 10 IAs trabalham
 em paralelo nas outras trilhas; eu vou aplicar o patch de cada uma em commits
-separados e não quero resolver conflitos de merge.
+separados e não quero resolver conflitos de merge. O repositório já conta com os
+commits das etapas 01, 02, 03 e 04, esses arquivos não vão ser editados até
+a etapa 12. Você está autorizada a ler o briefing de outras IAs e ler
+arquivos criados em etapas já concluidas.
 
-Anexos: o repositório (commit-base 8fb23c9) e o briefing 04-utilitarios.md.
+Anexos: o repositório (commit-base 625ae49). Seu briefing se encontra
+em `vibe/05-grafo.md`.
 
 1. Leia o briefing inteiro. Depois leia vibe/plan.md (§0, §2, §6) e as seções
    da spec (vibe/descricao-projeto-grade.md) que o briefing indica.
@@ -16,8 +20,8 @@ Anexos: o repositório (commit-base 8fb23c9) e o briefing 04-utilitarios.md.
    numeradas (como manda o §5 do briefing) e espere minha resposta.
 4. Depois implemente e teste. Rode npm test e node --check. Nunca declare
    teste que não rodou.
-5. Entregue 04-utilitarios.patch e 04-utilitarios-relatorio.md, como descrito no §5
-   do briefing. Valide o patch aplicando-o num clone limpo de 8fb23c9 e
+5. Entregue 05-grafo.patch e 05-grafo-relatorio.md, como descrito no §5
+   do briefing. Valide o patch aplicando-o num clone limpo de 625ae49 e
    rodando npm test lá.
 
 ## Trilha 12
