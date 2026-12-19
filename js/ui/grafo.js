@@ -16,6 +16,7 @@
 //     │    └─ mundo (transform = translate + scale; --k e --k-inv)
 //     │    ├─ arestas      <svg>, espaço de mundo
 //     │    ├─ nos          <div>, um .no por disciplina no grafo
+//     │    ├─ portas       <svg>, terminações visuais sem interação
 //     │    └─ ferramentas  <div>, espaço de mundo, VAZIA: é do modo Editar
 //     └─ tela              <div>, espaço de tela (popovers); pointer-events: none
 
@@ -85,12 +86,21 @@ export function criarGrafo({
   camadaNos.className = "grafo__nos";
   absoluta(camadaNos);
 
+  const camadaPortas = documento.createElementNS(SVG_NS, "svg");
+  camadaPortas.setAttribute("class", "grafo__portas");
+  camadaPortas.setAttribute("aria-hidden", "true");
+  camadaPortas.setAttribute("width", "1");
+  camadaPortas.setAttribute("height", "1");
+  absoluta(camadaPortas);
+  Object.assign(camadaPortas.style, { overflow: "visible", pointerEvents: "none" });
+
   const ferramentas = documento.createElement("div");
   ferramentas.className = "grafo__ferramentas";
   absoluta(ferramentas);
 
   mundo.appendChild(camadaArestas);
   mundo.appendChild(camadaNos);
+  mundo.appendChild(camadaPortas);
   mundo.appendChild(ferramentas);
 
   const tela = documento.createElement("div");
@@ -164,8 +174,10 @@ export function criarGrafo({
   // ---------- desenho ----------
   function trocarClasses(entrada, novas) {
     const antigas = entrada.classes;
-    for (const c of antigas) if (!novas.includes(c)) entrada.partes.raiz.classList.remove(c);
-    for (const c of novas) if (!antigas.includes(c)) entrada.partes.raiz.classList.add(c);
+    for (const el of [entrada.partes.raiz, entrada.partes.portas].filter(Boolean)) {
+      for (const c of antigas) if (!novas.includes(c)) el.classList.remove(c);
+      for (const c of novas) if (!antigas.includes(c)) el.classList.add(c);
+    }
     entrada.classes = novas;
   }
 
@@ -240,6 +252,7 @@ export function criarGrafo({
     const { novos, mudados, removidos } = diferencas(assinaturasArestas, assinaturas);
     const remover = (chave) => {
       camadaArestas.removeChild(arestas.get(chave).partes.raiz);
+      camadaPortas.removeChild(arestas.get(chave).partes.portas);
       arestas.delete(chave);
     };
     const criar = (chave) => {
@@ -247,6 +260,7 @@ export function criarGrafo({
       const partes = criarElementoAresta(documento, rota);
       atualizarAresta(partes, rota, corDoFilho(rota));
       camadaArestas.appendChild(partes.raiz);
+      camadaPortas.appendChild(partes.portas);
       arestas.set(chave, { partes, tipo: rota.tipo, classes: [] });
     };
     for (const chave of removidos) remover(chave);
@@ -440,7 +454,7 @@ export function criarGrafo({
   // ---------- API ----------
   const grafo = {
     elemento,
-    camadas: { mundo, arestas: camadaArestas, nos: camadaNos, ferramentas, tela },
+    camadas: { mundo, arestas: camadaArestas, nos: camadaNos, portas: camadaPortas, ferramentas, tela },
 
     get viewport() {
       return { ...vp };

@@ -132,6 +132,9 @@
 .g-legenda__amostra { flex: none; width: 56px; height: 14px; fill: #222; stroke: #222; stroke-width: 2; }
 .g-legenda__cor { flex: none; width: 16px; height: 16px; border: 1px solid var(--g-borda-escura); }
 
-.g-popover__barra { flex: none; display: flex; justify-content: flex-end; position: sticky; top: 0; z-index: 2; }
-.g-popover__fechar { flex: none; width: 44px; min-height: 44px; padding: 0; font-size: 22px; line-height: 1; }
+.g-popover__barra { flex: none; display: flex; align-items: flex-start; gap: 6px; position: sticky; top: 0; z-index: 2; }
+.g-popover__titulo { flex: 1 1 auto; min-width: 0; margin: 0; align-self: center; font-size: 1rem; line-height: 1.2; overflow-wrap: anywhere; }
+.g-popover__fechar { flex: none; width: 24px; min-height: 24px; padding: 0; font-size: 1rem; line-height: 1; align-self: flex-start; }
 .g-popover--painel { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+
+@media (pointer: coarse), (max-width: 599px) { .g-popover__fechar { width: 44px; min-height: 44px; } }

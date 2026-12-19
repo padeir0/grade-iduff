@@ -20,10 +20,10 @@ Sem build, bundler, backend ou instalação de dependências para o site e teste
 
 ## Uso
 
-- **Importar/Exportar:** escolher grade embutida, abrir matriz curricular PDF do IdUFF ou JSON, exportar/copiar JSON, atualizar ementas, limpar com confirmação.
-- **Visualizar:** tocar no nó para ver relações e ficha com ementa e bibliografias; fechar a ficha pelo × ou tocar fora.
+- **Importar/Exportar:** escolher uma das seis grades embutidas, agrupadas por campus, abrir matriz curricular PDF do IdUFF ou JSON, exportar/copiar JSON, atualizar ementas, limpar com confirmação.
+- **Visualizar:** tocar no nó para ver relações e ficha com ementa, conteúdo, guia de estudos (quando disponível) e bibliografias; fechar a ficha pelo × ou tocar fora.
 - **Editar:** mover nós, alterar faces e quinas, editar notas/cor/dificuldade, marcar conclusão, remover do grafo, reorganizar. Cada ação concluída é desfazível (barra ou Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z).
-- **Optativas:** adicionar disciplinas fora do grafo por botão ou arrasto; requisitos ocultos são indicados por `!` nos dependentes diretos e transitivos. Remover do grafo não apaga os dados acadêmicos.
+- **Optativas:** pesquisar por nome ou código e adicionar disciplinas fora do grafo por botão ou arrasto; requisitos ocultos são indicados por `!` nos dependentes diretos e transitivos. Remover do grafo não apaga os dados acadêmicos.
 - Fundo: arrastar para pan, roda/pinça para zoom. Toque longo equivale ao botão direito nas quinas; na alça do menu, segurar e arrastar muda a altura. O corpo do menu rola normalmente. Em zoom muito distante, os alvos de edição diminuem para não encobrir o nó; aproxime para manipular contatos densos.
 
 A grade é salva automaticamente em `grade:v1`; as preferências de altura do menu em `grade:v1:ui`. Se o navegador bloquear o armazenamento, exporte um backup. Histórico e viewport não são persistidos. O tutorial usa somente memória, sem carregar ou salvar o estado pessoal.
@@ -34,14 +34,14 @@ O fluxo de conversão acontece no navegador: `js/pdf/iduff2json.js` recebe pdf.j
 
 1. Obtenha a matriz curricular PDF do IdUFF e guarde-a em `data/matriz-pdf/` se desejar mantê-la como exemplo.
 2. Rode o conversor no navegador (o snippet de apoio em `vibe-scratch/snippet-console.js` mostra como chamar `iduff2json` com pdf.js 3.11.174). Ele devolve `{ json, warnings }`; confira os avisos e salve o JSON enxuto em `data/matriz-json/<curso>.json`. Não é necessário extrair ementas aqui. O arquivo convertido não tem `view` nem `student`.
-3. Adicione um registro `{"arquivo":"<curso>.json","curso":"Nome do curso","grade":"Código do currículo"}` ao índice `data/matriz-json/index.json`. Preserve a ordem por período (0 ao final).
+3. Adicione um registro `{"arquivo":"<curso>.json","curso":"Nome do curso","grade":"Código do currículo","campus":"Nome do campus"}` ao índice `data/matriz-json/index.json`. O campus é opcional (ausente: Outros). Preserve nos JSONs a ordem por período (0 ao final).
 4. Atualize os testes de dados reais para refletir o novo catálogo e seu conteúdo. Abra o app pelo servidor local, selecione o curso e verifique a carga e o layout; execute `npm test`.
 
 Ementas: substitua/adicione os arquivos do IdUFF em `data/ementas/` (extensão XLS, conteúdo CSV UTF-8), atualize `data/ementas/index.json` se os nomes mudarem e faça commit. O app lê todos os arquivos do índice por código de disciplina, em memória durante a sessão. Aplica os quatro textos na carga de embutidos/PDF e no botão **Atualizar ementas**, que cria histórico apenas se houver mudanças. Não reescreve os textos de JSON importado ou salvo. Falha nas ementas gera aviso sem impedir a abertura. Para ver arquivos novos, recarregue a página.
 
 ## Formato JSON
 
-A raiz contém `curso`, `grade`, `periodos`, `maximoPeriodos` e `disciplinas` (mapa por código de três letras e cinco dígitos). Cada disciplina contém nome, tipo (obrigatoria/optativa/eletiva), período (0 para não periodizadas), CH, CH mínima já concluída, quatro textos (`ementa`, `conteudo`, `bibBasica`, `bibComp`), listas de códigos `pre` e `co`. A apresentação (`view`) contém `noGrafo`, cor hexadecimal, centros x/y e `arestas` (faces N/E/S/W e quinas em coordenadas de mundo, null para rota automática). O registro `student` contém `concluida`, `media`, `notaVs`, `cursando` e `dificuldade`. A exportação é completa, por período e ordem original, com período 0 no fim; reimportar permite restaurar dados geométricos e acadêmicos. Veja a descrição integral em `vibe/descricao-projeto-grade.md`.
+A raiz contém `curso`, `grade`, `periodos`, `maximoPeriodos` e `disciplinas` (mapa por código de três letras e cinco dígitos). Cada disciplina contém nome, tipo (obrigatoria/optativa/eletiva), período (0 para não periodizadas), CH, CH mínima já concluída, quatro textos (`ementa`, `conteudo`, `bibBasica`, `bibComp`), listas de códigos `pre` e `co`. O campo opcional `guiaDeEstudos` é texto livre do autor e preservado na exportação e nas atualizações de ementas. A apresentação (`view`) contém `noGrafo`, cor hexadecimal, centros x/y e `arestas` (faces N/E/S/W e quinas em coordenadas de mundo, null para rota automática). O registro `student` contém `concluida`, `media`, `notaVs`, `cursando` e `dificuldade`. A exportação é completa, por período e ordem original, com período 0 no fim; reimportar permite restaurar dados geométricos e acadêmicos. Veja a descrição integral em `vibe/descricao-projeto-grade.md`.
 
 ## Organização e pontos de extensão
 
@@ -54,6 +54,7 @@ A raiz contém `curso`, `grade`, `periodos`, `maximoPeriodos` e `disciplinas` (m
 
 ## Limitações conhecidas
 
+- O XLS atual de Administração contém somente atividades complementares; não há ementas para as disciplinas do curso.
 - Ementas do IdUFF podem ter caixa alta, pontuação e acentos ausentes, e bibliografias sem estrutura regular. O app não tenta reescrever textos.
 - Atividades complementares (AC) não são nós nem contam em `chConcluida`; regras de média/VS e futuros limites de CH são provisórios. Co-requisito conta como concluído **ou** cursado junto.
 - Roteamento ortogonal não evita outros nós; waypoints manuais ficam fixos quando o nó se move. O layout atual preserva a ordem dentro da coluna; aperfeiçoamentos estão planejados em `vibe/13-new-features.md`.

@@ -218,7 +218,7 @@ testarAmbos("posicionar depois de aplicar o resultado não tem mais nada a posic
 
 // ---------- grades reais ----------
 
-const ARQUIVOS = ["matematica", "fisica", "quimica_bacharelado", "quimica_licenciatura"];
+const ARQUIVOS = ["matematica", "fisica", "quimica_bacharelado", "quimica_licenciatura", "administracao", "geografia"];
 const carregar = (nome) =>
   validarGrade(readFileSync(new URL(`../../data/matriz-json/${nome}.json`, import.meta.url), "utf8")).grade;
 
@@ -226,6 +226,9 @@ for (const nome of ARQUIVOS) {
   testarAmbos(`${nome}.json: layout das obrigatórias e de todas as disciplinas, sem sobreposição`, (opcoes) => {
     // Como vem do conversor: só as obrigatórias entram no grafo (view ausente).
     const g = carregar(nome);
+    // Matemática agora tem posições do autor; simula a saída nua do PDF
+    // para testar o layout, sem modificar o dado real.
+    for (const d of Object.values(g.disciplinas)) d.view = { noGrafo: d.tipo === "obrigatoria" };
     const obrigatorias = Object.values(g.disciplinas).filter((d) => d.tipo === "obrigatoria").length;
     const m = reorganizar(g, opcoes);
     assert.equal(m.size, obrigatorias);

@@ -155,23 +155,34 @@ export function criarPassos() {
       detalhes: mostrarCarga || (!vazia && !base) ? avisosCarga : [] };
   }
 
-  const vazio = (app) => preparar(app, { vazia: true, aba: "importar", aberto: true });
+  const vazio = async (app) => {
+    const info = await preparar(app, { vazia: true, aba: "importar", aberto: true });
+    await app.revelarGradeEmbutida(null);
+    return info;
+  };
   const importar = (app) => preparar(app, { aba: "importar", aberto: true });
   const visualizar = (app) => preparar(app);
   const editar = (fase, foco = true) => (app) => preparar(app, { aba: "editar", fase, foco });
 
   const passos = [
     { alvo: ancora("menu-alca"), texto: "A alça abre ou recolhe o menu. Redimensione-o com o botão direito ou segurando e arrastando.", antes: vazio },
-    { alvo: ancora("grades-embutidas"), texto: "Escolha uma grade embutida para começar. Vamos carregar Matemática como exemplo.", antes: vazio },
-    { alvo: ancora("grade-embutida"), texto: "A grade de exemplo só vive nesta sessão. Seus dados pessoais não são alterados.", antes: (app) => preparar(app, { aba: "importar", aberto: true, mostrarCarga: true }) },
-    { alvo: ancora("importar-arquivo"), texto: "Você também pode importar a matriz curricular em PDF do IdUFF ou um JSON exportado.", antes: importar },
+    { alvo: ancora("grades-embutidas"), texto: "Abra a pasta do campus e escolha uma grade embutida para começar. Vamos carregar Matemática como exemplo.", antes: vazio },
+    { alvo: ancora("grade-embutida"), texto: "A grade de exemplo só vive nesta sessão. Seus dados pessoais não são alterados.", antes: async (app) => {
+      const info = await preparar(app, { aba: "importar", aberto: true, mostrarCarga: true });
+      await app.revelarGradeEmbutida(info.arquivo ?? "matematica.json");
+      return info;
+    } },
+    { alvo: ancora("importar-arquivo"), texto: "Importe o PDF da matriz curricular do IdUFF (não o histórico escolar) ou um JSON exportado. As ementas vêm dos relatórios em .xls (CSV UTF-8), incorporados ao site pelo mantenedor; não são importadas individualmente.", links: [
+      { texto: "Consultar matrizes curriculares (PDF)", url: "https://app.uff.br/iduff/consultaMatrizCurricular.uff" },
+      { texto: "Obter relatório de ementas (XLS)", url: "https://app.uff.br/graduacao/quadrodehorarios/relatorios" },
+    ], antes: importar },
     { alvo: ancora("exportar-json"), texto: "Exporte o JSON para guardar uma cópia da grade, posições e notas.", antes: importar },
     { alvo: ancora("grafo"), texto: "Cada coluna é um período. Linhas contínuas são pré-requisitos; tracejadas são co-requisitos.", antes: visualizar },
     { alvo: ancora("grafo"), texto: "Arraste o fundo para mover a vista. Use a roda do mouse ou uma pinça para ampliar e reduzir.", antes: (app) => preparar(app, { foco: true }) },
     { alvo: ancora("btn-ajustar"), texto: "Ajustar à tela enquadra toda a grade novamente.", antes: visualizar },
     { alvo: ancora("aba-visualizar"), texto: "Use Visualizar para explorar as disciplinas sem editar a grade.", antes: (app) => preparar(app, { aberto: true }) },
     { alvo: ancora("no"), texto: "Ao selecionar um nó, azul indica pré-requisitos, vermelho dependentes e âmbar co-requisitos.", antes: (app) => preparar(app, { destaque: true, foco: true }) },
-    { alvo: ancora("popover-leitura"), texto: "Clique ou toque em uma disciplina para ler ementa, conteúdo, bibliografia e requisitos.", antes: (app) => preparar(app, { destaque: true, foco: true, popover: true }) },
+    { alvo: ancora("popover-leitura"), texto: "Clique ou toque em uma disciplina para ler ementa, conteúdo, guia de estudos quando disponível, bibliografia e requisitos.", antes: (app) => preparar(app, { destaque: true, foco: true, popover: true }) },
     { alvo: ancora("aba-editar"), texto: "Na aba Editar, você pode modificar a organização do grafo e acompanhar seu progresso.", antes: (app) => preparar(app, { aba: "editar", aberto: true }) },
     { alvo: ancora("no"), texto: "Arraste um nó para mudar sua posição. Com Encaixe ligado, a coluna muda, mas o período oficial não. As arestas acompanham o nó.", antes: editar(1) },
     { alvo: ancora("btn-snap"), texto: "Desligue Encaixe para mover disciplinas livremente. Expandir e Contrair mudam as distâncias no grafo, sem alterar o tamanho dos nós.", antes: (app) => preparar(app, { aba: "editar", aberto: true }) },
@@ -182,7 +193,7 @@ export function criarPassos() {
     { alvo: ancora("ed-contato"), texto: "Arraste o ponto de contato para outra face do quadrado. Veja a mudança na entrada da aresta.", antes: editar(4) },
     { alvo: ancora("grafo"), texto: "Remover do grafo oculta o nó e suas arestas, mas preserva a disciplina e os requisitos.", antes: editar(5) },
     { alvo: ancora("btn-desfazer"), texto: "Desfazer recupera a disciplina removida. Refazer repete a última ação desfeita.", antes: editar(6) },
-    { alvo: ancora("lista-optativas"), texto: "Em Optativas estão as disciplinas fora do grafo. Arraste uma delas ou use Adicionar ao grafo.", antes: (app) => preparar(app, { aba: "optativas", aberto: true, fase: 6 }) },
+    { alvo: ancora("lista-optativas"), texto: "Em Optativas estão as disciplinas fora do grafo. Pesquise por nome ou código. Arraste uma delas ou use Adicionar ao grafo.", antes: (app) => preparar(app, { aba: "optativas", aberto: true, fase: 6 }) },
   ];
 
   return {

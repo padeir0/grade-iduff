@@ -16,7 +16,7 @@ import { createRequire } from "node:module";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { iduff2json } from "../js/pdf/iduff2json.js";
-import { serializarMatriz } from "../js/core/iduff.js";
+import { CURSOS, compararMatriz } from "./matrizes-apoio.js";
 
 const require = createRequire(import.meta.url);
 const pdfjs = require("pdfjs-dist/legacy/build/pdf.js");
@@ -26,14 +26,6 @@ const pdfjsLib = { OPS: pdfjs.OPS, getDocument: (opcoes) => pdfjs.getDocument({ 
 
 const RAIZ = new URL("../", import.meta.url);
 const caminho = (rel) => fileURLToPath(new URL(rel, RAIZ));
-
-// Ordem = ordem do index.json (Matemática, Física, Química Bacharelado, Licenciatura).
-const CURSOS = [
-  ["matematica.pdf", "matematica.json"],
-  ["Fisica.pdf", "fisica.json"],
-  ["Quimica_Bacharel.pdf", "quimica_bacharelado.json"],
-  ["Quimica_Licenciatura.pdf", "quimica_licenciatura.json"],
-];
 
 const soConferir = process.argv.includes("--check");
 const saidas = [];
@@ -51,15 +43,27 @@ for (const [pdf, json] of CURSOS) {
   }
   console.log(`${pdf} -> ${json}: ${Object.keys(resultado.json.disciplinas).length} disciplinas, ${resultado.warnings.length} aviso(s)`);
   for (const w of resultado.warnings) console.log(`   aviso: ${w}`);
-  saidas.push([json, serializarMatriz(resultado.json)]);
+  saidas.push([json, resultado.json]);
 }
 
-const arquivos = saidas;
+const arquivos = [];
 if (falhou) process.exit(1);
 
-const indice = CURSOS.map(([, json], i) => {
-  const { curso, grade } = JSON.parse(arquivos[i][1]);
-  return { arquivo: json, curso, grade };
+for (const [nome, nova] of saidas) {
+  let atual = null;
+  try { atual = readFileSync(caminho(`data/matriz-json/${nome}`), "utf8"); }
+  catch (e) { if (e.code !== "ENOENT") throw e; }
+  const { texto, protegido, igual } = compararMatriz(atual, nova);
+  if (protegido && !igual) {
+    console.error(`! ${nome}: dados personalizados e matriz divergente; revise manualmente. Nenhum arquivo gravado.`);
+    process.exit(1);
+  }
+  if (protegido) console.log(`= ${nome} (dados personalizados preservados)`);
+  arquivos.push([nome, texto]);
+}
+const indice = CURSOS.map(([, json, campus], i) => {
+  const { curso, grade } = saidas[i][1];
+  return { arquivo: json, curso, grade, campus };
 });
 arquivos.push(["index.json", JSON.stringify(indice, null, 2) + "\n"]);
 

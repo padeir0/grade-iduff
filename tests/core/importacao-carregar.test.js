@@ -18,7 +18,7 @@ function montar(){
   };
   return {app,log};
 }
-for(const nome of ["matematica.json","fisica.json","quimica_bacharelado.json","quimica_licenciatura.json"]){
+for(const nome of ["matematica.json","fisica.json","quimica_bacharelado.json","quimica_licenciatura.json","administracao.json","geografia.json"]){
   test(nome+": ementas, posições, rotas e round-trip",async()=>{
     const {app,log}=montar();
     assert.deepEqual(await carregarEmbutida(app,nome,{fetcher:local}),{ok:true});
@@ -27,7 +27,7 @@ for(const nome of ["matematica.json","fisica.json","quimica_bacharelado.json","q
     const nos=Object.values(g.disciplinas).filter(d=>d.view.noGrafo);
     assert.ok(nos.every(d=>Number.isFinite(d.view.x)&&Number.isFinite(d.view.y)&&d.view.color));
     assert.equal(new Set(nos.map(d=>d.view.x+","+d.view.y)).size,nos.length);
-    assert.ok(Object.values(g.disciplinas).some(d=>d.ementa));
+    assert.equal(Object.values(g.disciplinas).some(d=>d.ementa),nome!=="administracao.json");
     assert.ok(calcularRotas(g).size);
     const texto=serializar(g);
     assert.deepEqual(await carregarArquivo(app,arquivo("grade.json",texto),{fetcher:async()=>{throw Error("Não deveria chamar fetch");}}),{ok:true});
@@ -42,7 +42,11 @@ test("falha das ementas não impede abertura; JSON nunca carrega ementas",async(
   assert.ok(log.some(c=>c?.linhas?.some(l=>l.includes("404"))));
   const bruto=await (await local("data/matriz-json/matematica.json")).text();
   assert.equal((await carregarArquivo(app,arquivo("x.json",bruto),{fetcher:()=>{throw Error("rede");}})).ok,true);
-  assert.ok(Object.values(app.estado.grade.disciplinas).every(d=>!d.ementa));
+  const esperado=JSON.parse(bruto);
+  for (const [codigo,d] of Object.entries(app.estado.grade.disciplinas)) {
+    assert.equal(d.ementa,esperado.disciplinas[codigo].ementa);
+    assert.equal(d.guiaDeEstudos,esperado.disciplinas[codigo].guiaDeEstudos);
+  }
 });
 test("atualização uma entrada, segunda idempotente, desfazer restaura",async()=>{
   const {app}=montar();

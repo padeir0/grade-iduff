@@ -4,7 +4,7 @@ Ferramentas de apoio ao desenvolvimento, **fora do site** e fora do `npm test`. 
 
 ## Regenerar `data/matriz-json/`
 
-Os `.json` de `data/matriz-json/` e o `index.json` saem dos PDFs de `data/matriz-pdf/`, pelo **mesmo conversor do site** (`js/pdf/iduff2json.js`). Quem desenvolve sem navegador usa o script de Node; quem tem navegador pode conferir com o snippet.
+Os `.json` enxutos de `data/matriz-json/` e o `index.json` saem dos seis PDFs de `data/matriz-pdf/`, pelo **mesmo conversor do site** (`js/pdf/iduff2json.js`). Quem desenvolve sem navegador usa o script de Node; quem tem navegador pode conferir com o snippet.
 
 ### `gerar-matrizes.mjs` (Node)
 
@@ -18,7 +18,7 @@ node gerar-matrizes.mjs --check  # não grava; sai com código 1 se algum arquiv
 - Os avisos `Cannot polyfill DOMMatrix/Path2D ... 'canvas'` vêm do carregamento do pdfjs-dist no Node e podem ser ignorados (só lemos texto e linhas, não desenhamos).
 - Os avisos do conversor (`tipo "AC" não é disciplina do grafo...`) são esperados nos PDFs de exemplo: atividades complementares não viram nós.
 - Um `ParseError` (por exemplo, obrigatória exigindo optativa) interrompe o script com a mensagem do conversor.
-- O texto dos arquivos vem de `serializarMatriz` (`js/core/iduff.js`); `tests/core/matrizes.dados.test.js` confere que os arquivos em disco são exatamente esse texto. Depois de regenerar, rode `npm test` na raiz.
+- O texto dos arquivos vem de `serializarMatriz` (`js/core/iduff.js`); `tests/core/matrizes.dados.test.js` confere que os arquivos em disco são exatamente esse texto. Grades enriquecidas (por exemplo, Matemática com `guiaDeEstudos`, textos e `view`) são preservadas integralmente: o utilitário compara seus campos acadêmicos e interrompe sem gravar se houver divergência. O catálogo mantém os campi definidos em `matrizes-apoio.js`. Depois de regenerar, rode `npm test` na raiz.
 
 ### `snippet-console.js` (navegador)
 

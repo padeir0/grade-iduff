@@ -31,6 +31,20 @@ export function listarForaDoGrafo(grade) {
   return listas;
 }
 
+// Filtro da sessão: preserva a ordem e não confunde oculto pela busca com
+// fora do grafo (os avisos de pré-requisitos usam a lista completa).
+function normalizarBusca(texto) {
+  return texto.trim().normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
+}
+
+export function filtrarForaDoGrafo(listas, consulta) {
+  const termo = normalizarBusca(consulta);
+  return Object.fromEntries(Object.entries(listas).map(([chave, itens]) => [
+    chave, itens.filter(({ nome, codigo }) =>
+      normalizarBusca(nome).includes(termo) || normalizarBusca(codigo).includes(termo)),
+  ]));
+}
+
 // Muta somente o rascunho recebido. A busca ocorre ANTES de marcar noGrafo:
 // assim uma posição antiga importada com o nó fora do grafo não o transforma
 // no seu próprio obstáculo. Completar todas as arestas é necessário porque

@@ -21,7 +21,7 @@ const ORIGENS_QUE_FECHAM = new Set(["abrir", "limpar"]);
 export function criarPopover({ grafo, menu, estado, pilhaEsc, janela = window, documento = document }) {
   let atual = null;
 
-  function ancorar({ codigo, conteudo, aoFechar } = {}) {
+  function ancorar({ codigo, titulo = codigo, conteudo, aoFechar } = {}) {
     if (!conteudo || typeof conteudo !== "object" || conteudo.nodeType !== 1) {
       throw new TypeError("`conteudo` deve ser um HTMLElement");
     }
@@ -32,6 +32,8 @@ export function criarPopover({ grafo, menu, estado, pilhaEsc, janela = window, d
     el.dataset.ui = "popover";
     el.dataset.codigo = String(codigo);
     el.setAttribute("role", "dialog");
+    el.setAttribute("aria-label", String(titulo || codigo));
+    const focoAnterior = documento.activeElement;
     const barra = documento.createElement("div");
     barra.className = "g-popover__barra g-barra-titulo";
     const fechar = documento.createElement("button");
@@ -40,7 +42,10 @@ export function criarPopover({ grafo, menu, estado, pilhaEsc, janela = window, d
     fechar.dataset.ui = "fechar-popover";
     fechar.textContent = "×";
     fechar.setAttribute("aria-label", "Fechar janela da disciplina");
-    barra.append(fechar);
+    const nome = documento.createElement("h2");
+    nome.className = "g-popover__titulo";
+    nome.textContent = titulo || codigo;
+    barra.append(nome, fechar);
     el.append(barra, conteudo);
     grafo.camadas.tela.append(el);
 
@@ -102,7 +107,9 @@ export function criarPopover({ grafo, menu, estado, pilhaEsc, janela = window, d
         fechado=true;
         if(quadro)janela.cancelAnimationFrame(quadro);
         for(const limpar of limpezas)limpar();
+        const devolverFoco = el.contains(documento.activeElement);
         el.remove();
+        if (devolverFoco && focoAnterior?.isConnected) focoAnterior.focus({ preventScroll: true });
         if(atual===handle)atual=null;
         aoFechar?.();
       },atualizar,

@@ -99,6 +99,7 @@ function secaoTexto(doc, titulo, conteudo) {
 const TEXTOS = [
   ["ementa", "Ementa"],
   ["conteudo", "Conteúdo programático"],
+  ["guiaDeEstudos", "Guia de estudos"],
   ["bibBasica", "Bibliografia básica"],
   ["bibComp", "Bibliografia complementar"],
 ];
@@ -116,7 +117,7 @@ export function preencherLeitura(doc, raiz, ficha) {
   const cabecalho = el(doc, "header", "leitura__cabecalho");
   // Nome vazio num JSON importável: o código é o que sobra para identificar.
   const titulo = ficha.nome === "" ? ficha.codigo : ficha.nome;
-  cabecalho.append(el(doc, "h2", "leitura__nome", titulo), el(doc, "p", "leitura__meta", linhaMeta(ficha)));
+  cabecalho.append(el(doc, "p", "leitura__meta", linhaMeta(ficha)));
 
   const corpo = el(doc, "div", "leitura__corpo");
   corpo.append(secaoSituacao(doc, ficha.situacao));
@@ -143,7 +144,7 @@ export function preencherLeitura(doc, raiz, ficha) {
     corpo.append(s);
   }
 
-  const comTexto = TEXTOS.filter(([campo]) => ficha[campo] !== "");
+  const comTexto = TEXTOS.filter(([campo]) => typeof ficha[campo] === "string" && ficha[campo] !== "");
   if (comTexto.length === 0) {
     corpo.append(el(doc, "p", "leitura__vazio", "Sem ementa disponível."));
   } else {

@@ -13,6 +13,8 @@
 //   converter(cabecalho, linhas, totais)  -> { json, warnings }   (a grade no formato novo)
 //   serializarMatriz(json)                -> texto do arquivo em data/matriz-json/
 
+import { FONTE_CODIGO, PADRAO_CODIGO } from "./schema.js";
+
 // Erro de leitura/conferência. É uma classe própria (e não Error) para a UI
 // mostrar a mensagem ao usuário como "o PDF não é uma matriz válida" sem
 // confundi-la com um defeito do programa.
@@ -36,8 +38,8 @@ export const NAO_PERIODIZADA = 0;
 // "CÓDIGO]". Se os números divergem, algum requisito foi mal lido (quebra de
 // linha no meio, por exemplo) e é melhor falhar do que aceitar uma grade sem
 // dependências (spec §3.6 fala o mesmo do formato antigo).
-const REQUISITO = /\[\s*([^\[\]]*?)\s*-\s*(V[A-Z]{2}\d{5})\]/g;
-export const FIM_DE_REQUISITO = /^V[A-Z]{2}\d{5}\]$/;
+const REQUISITO = new RegExp(`\\[\\s*([^\\[\\]]*?)\\s*-\\s*(${FONTE_CODIGO})\\]`, "g");
+export const FIM_DE_REQUISITO = new RegExp(`^${FONTE_CODIGO}\\]$`);
 const CARGA_OBRIGATORIA = /\(OB\) Carga horária obrigatória:\s*(\d+)/;
 
 // ---------------------------------------------------------------- cabeçalho
@@ -182,8 +184,10 @@ export function lerChPreReq(tokens, codigo = "?") {
 // Colunas Pré-requisitos / Co-requisitos -> [[código, período do rótulo], ...].
 // O período do rótulo não vai para o JSON; serve só para conferir (conferir()).
 export function lerRequisitos(tokens, codigo = "?") {
-  const achados = [...tokens.join(" ").matchAll(REQUISITO)];
-  exigir(achados.length === tokens.filter((t) => FIM_DE_REQUISITO.test(t)).length,
+  const texto = tokens.join(" ");
+  const achados = [...texto.matchAll(REQUISITO)];
+  exigir(!/[\[\]]/.test(texto.replace(REQUISITO, "")) && (!texto.trim() || achados.length > 0)
+    && achados.length === tokens.filter((t) => FIM_DE_REQUISITO.test(t)).length,
     `${codigo}: requisito mal lido: "${tokens.join(" ")}"`);
   return achados.map((m) => [m[2], lerRotuloPeriodo(m[1])]);
 }
@@ -221,6 +225,7 @@ export function finalizarLinhas(cruas) {
 export function conferir(obTotal, linhas, totais) {
   const periodoDe = new Map();
   for (const r of linhas) {
+    exigir(PADRAO_CODIGO.test(r.codigo), `código inválido: ${r.codigo}`);
     exigir(!periodoDe.has(r.codigo), `código repetido: ${r.codigo}`);
     periodoDe.set(r.codigo, r.periodo);
   }

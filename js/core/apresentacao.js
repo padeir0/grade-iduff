@@ -270,6 +270,14 @@ export function classesDaAresta(rota, destaque) {
   return ["aresta--esmaecida"];
 }
 
+// Terminação visual sobre a borda/bisel do nó (NF6), independente da
+// rota e do modelo acadêmico. A penetração de 4 unidades cobre a borda de
+// 2 px e o bisel de 2 px; não invade o conteúdo, que começa a 9 unidades.
+export function caminhoDaPorta({ x, y, face }) {
+  const [dx, dy] = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }[face];
+  return caminhoSvg([[x + dx, y + dy], [x - 4 * dx, y - 4 * dy]]);
+}
+
 // ---------- redesenho incremental ----------
 
 // Compara dois Map<chave, assinatura> e diz o que o desenho precisa fazer:
@@ -292,7 +300,7 @@ export function diferencas(antes, depois) {
 // Assinatura de uma aresta: o que, se mudar, obriga a reescrever o desenho.
 // `cor` é a do nó filho (I4), já resolvida por quem chama.
 export function assinaturaDaRota(rota, cor) {
-  return [rota.tipo, cor, caminhoSvg(rota.pontos)].join("\u0001");
+  return [rota.tipo, cor, caminhoSvg(rota.pontos), rota.contatoMae?.face, rota.contatoFilho?.face].join("\u0001");
 }
 
 // ---------- roda ----------

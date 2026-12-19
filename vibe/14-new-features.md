@@ -1,9 +1,9 @@
-# Etapa 14 — acabamento visual, catálogo e busca de optativas (planejamento)
+# Etapa 14 — acabamento visual, catálogo e busca de optativas (planejamento aprovado e executado)
 
-> Base: checkpoint 13, `vibe/13-new-features.md`, `vibe/consideracoes` e a spec
-> `vibe/descricao-projeto-grade.md`. Esta etapa é PENDENTE; nenhuma destas
-> mudanças faz parte do patch 13. Implementar somente após aprovação/teste
-> da etapa 13 e resposta à rodada de perguntas.
+> Escopo histórico aprovado pelo autor; NF5–NF9 implementados na etapa 14,
+> com catálogo por campus e guia de estudos opcional. Ver relatório e
+> checkpoint 14 para decisões efetivas, verificações e pendências de dados.
+> As propostas abaixo registram o planejamento original.
 
 ## 0. Escopo e ordem
 
@@ -23,7 +23,7 @@ correspondam ao formato efetivamente aceito. Acompanhar cada NF por testes,
 patch contra a base, relatório e checkpoint; repetir verificação em notebook
 e telas 360 px/paisagem. Não esconder a falha preexistente do índice de ementas.
 
-## NF5 — X alinhado ao título (PENDENTE)
+## NF5 — X alinhado ao título (IMPLEMENTADO)
 
 **Ler:** spec §5.6, `js/ui/popover.js`, `js/ui/visualizar-ficha.js`,
 `js/ui/editar-popover.js`, CSS de visualização, edição e popover compartilhado.
@@ -38,7 +38,7 @@ Não mudar salvar/cancelar, rolagem, seleção, Esc ou cliques fora.
 **Aceite:** títulos curtos/longos e 360 px; leitura/edição/contatos; fechar sem
 salvar; foco e teclado; nenhum cabeçalho duplicado.
 
-## NF6 — Contatos e conexão de arestas (PENDENTE)
+## NF6 — Contatos e conexão de arestas (IMPLEMENTADO)
 
 **Ler:** spec §5.4, `js/core/rota.js`, `js/core/apresentacao.js`,
 `js/ui/grafo-desenho.js`, `css/grafo.css`, `css/aba-editar.css`.
@@ -60,7 +60,7 @@ contato e nó a zoom distante; co mútuo único; inspecionar capturas antes/depo
 das quatro matrizes e das duas novas. A alteração estética requer revisão visual,
 não só aprovação numérica.
 
-## NF7 — ADM, Geografia e catálogo expansível (PENDENTE)
+## NF7 — ADM, Geografia e catálogo expansível (IMPLEMENTADO)
 
 **Diagnóstico verificado na base 13:** `js/pdf/iduff2json.js` (`CODE`) e
 `js/core/iduff.js` (`REQUISITO` e `FIM_DE_REQUISITO`) exigem prefixo V;
@@ -108,7 +108,7 @@ de entradas, instituto ausente, ordenação determinística, índice malformado,
 caminho inseguro; ementas dos cinco arquivos e aviso quando faltam; importação
 via PDF real, seleção de embutida, exportação/reimportação, histórico e tutorial.
 
-## NF8 — Obter os arquivos do IdUFF (PENDENTE)
+## NF8 — Obter os arquivos do IdUFF (IMPLEMENTADO)
 
 **Ler:** spec §3.10, §4, §7; `js/ui/tutorial-passos.js`,
 `js/ui/tutorial.js`. Incluir links reais e focáveis nos passos do tutorial:
@@ -132,7 +132,7 @@ pessoais. Manter a sessão em memória.
 **Aceite:** links exatos usados pelo autor, clicáveis e acessíveis em toque/teclado,
 fluxo e rolagem do tutorial intactos, retorno do portal não contamina grade:v1.
 
-## NF9 — Filtro pesquisável de optativas (PENDENTE)
+## NF9 — Filtro pesquisável de optativas (IMPLEMENTADO)
 
 **Ler:** spec §5.8, `js/core/nografo.js`, `js/ui/aba-optativas.js`,
 `js/ui/optativas-arrasto.js`. Adicionar campo de pesquisa com rótulo claro

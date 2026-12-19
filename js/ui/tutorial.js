@@ -49,6 +49,7 @@ export function iniciarTutorial(app) {
   cabecalho.append(titulo, contador);
   const texto = elemento("p", "tutorial-texto");
   texto.id = "tutorial-texto";
+  const links = elemento("div", "tutorial-links");
   const aviso = elemento("p", "tutorial-aviso");
   aviso.setAttribute("role", "status");
   aviso.hidden = true;
@@ -79,7 +80,7 @@ export function iniciarTutorial(app) {
   assistente.addEventListener("error", () => { assistente.hidden = true; });
   corpo.append(assistente, texto);
   assistente.src = "assets/tutorial/clippy.png";
-  balao.append(cabecalho, corpo, aviso, detalhes, controles);
+  balao.append(cabecalho, corpo, links, aviso, detalhes, controles);
   area.append(balao);
   raiz.append(recorte, area);
   document.body.append(raiz);
@@ -113,7 +114,7 @@ export function iniciarTutorial(app) {
   }
 
   function focaveis() {
-    return [...balao.querySelectorAll("button:not([disabled]), details:not([hidden]) > summary")]
+    return [...balao.querySelectorAll("button:not([disabled]), a[href], details:not([hidden]) > summary")]
       .filter((el) => !el.hidden);
   }
 
@@ -136,7 +137,13 @@ export function iniciarTutorial(app) {
       itens[proximo]?.focus({ preventScroll: true });
       return;
     }
-    if ((ev.key === "Enter" || ev.key === " ") && focaveis().includes(document.activeElement)) return;
+    if ((ev.key === "Enter" || ev.key === " ") && focaveis().includes(document.activeElement)) {
+      if (ev.key === " " && document.activeElement.matches("a[href]")) {
+        ev.preventDefault();
+        document.activeElement.click();
+      }
+      return;
+    }
     ev.preventDefault();
   }, true);
   window.addEventListener("keyup", (ev) => ev.stopImmediatePropagation(), true);
@@ -255,6 +262,13 @@ export function iniciarTutorial(app) {
     const passo = passos[navegador.indice];
     contador.textContent = navegador.rotulo;
     texto.textContent = passo.texto;
+    links.replaceChildren(...(passo.links ?? []).map(({ texto, url }) => {
+      const link = elemento("a", "", texto);
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      return link;
+    }));
     voltar.disabled = avancar.disabled = true;
     avancar.textContent = navegador.ehUltimo ? "Concluir" : "Avançar →";
     tentar.hidden = true;

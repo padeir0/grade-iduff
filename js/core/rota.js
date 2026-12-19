@@ -16,7 +16,8 @@
 
 export const LADO_NO = 128; // lado do nó quadrado
 export const STUB = 16; // trecho reto mínimo junto a cada face
-export const PASSO_CONTATO = 8; // deslocamento entre arestas na mesma face
+export const PASSO_CONTATO = 12; // deslocamento entre arestas na mesma face
+export const MARGEM_CONTATO = 8; // distância mínima do canto
 export const ESPESSURA_ARESTA = 4; // espessura visual; passo maior para distinguir contatos
 
 // Abaixo desta distância horizontal entre centros, os nós contam como "mesma
@@ -246,7 +247,7 @@ function contatos(arestas) {
       || comparar(p.codigo, q.codigo)
       || comparar(p.aresta.chave, q.aresta.chave));
     // Mantém os contatos sobre a face mesmo em nós com muitos requisitos.
-    const passo = Math.min(PASSO_CONTATO, (LADO_NO - 2 * PASSO_CONTATO) / Math.max(1, itens.length - 1));
+    const passo = Math.min(PASSO_CONTATO, (LADO_NO - 2 * MARGEM_CONTATO) / Math.max(1, itens.length - 1));
     itens.forEach(({ aresta, campo, no }, i) => {
       const [dx, dy] = DIRECOES[face];
       const ponto = { x: no.x + (dx * LADO_NO) / 2, y: no.y + (dy * LADO_NO) / 2, face };

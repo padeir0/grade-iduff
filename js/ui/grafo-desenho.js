@@ -11,7 +11,7 @@
 import { LADO_NO, ESPESSURA_ARESTA } from "../core/rota.js";
 import {
   ALFA_CONCLUIDA, COR_CONCLUIDA, SETA_COMPRIMENTO, caminhoSvg, pontosDoPoligono,
-  recuarFinal, trianguloDaSeta,
+  recuarFinal, trianguloDaSeta, caminhoDaPorta,
 } from "../core/apresentacao.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -129,7 +129,17 @@ export function criarElementoAresta(documento, rota) {
     setaContorno.setAttribute("stroke-opacity", String(OPACIDADE_CONTORNO));
     setaContorno.setAttribute("stroke-width", String(2 * FOLGA_CONTORNO));
   }
-  return { raiz: g, contorno, linha, seta, setaContorno, area };
+  // As portas usam a mesma classe e destaque da aresta, mas vivem em SVG
+  // separado, acima do bisel dos nós e abaixo das ferramentas de edição.
+  const portas = svg(documento, "g", `aresta aresta--${rota.tipo} aresta__portas`);
+  const portaContorno = svg(documento, "path", "aresta__porta-contorno", portas);
+  const portaLinha = svg(documento, "path", "aresta__porta-linha", portas);
+  for (const p of [portaContorno, portaLinha]) p.setAttribute("fill", "none");
+  portaContorno.setAttribute("stroke", COR_CONTORNO);
+  portaContorno.setAttribute("stroke-opacity", String(OPACIDADE_CONTORNO));
+  portaContorno.setAttribute("stroke-width", String(ESPESSURA_ARESTA + 2 * FOLGA_CONTORNO));
+  portaLinha.setAttribute("stroke-width", String(ESPESSURA_ARESTA));
+  return { raiz: g, contorno, linha, seta, setaContorno, area, portas, portaContorno, portaLinha };
 }
 
 // Escreve a geometria e a cor. `cor` é a do filho (I4).
@@ -144,6 +154,10 @@ export function atualizarAresta(partes, rota, cor) {
   // A área de clique cobre a rota inteira, inclusive o trecho da seta.
   partes.area.setAttribute("d", caminhoSvg(pontos));
   partes.linha.setAttribute("stroke", cor);
+  const portas = [rota.contatoMae, rota.contatoFilho].map(caminhoDaPorta).join(" ");
+  partes.portaContorno.setAttribute("d", portas);
+  partes.portaLinha.setAttribute("d", portas);
+  partes.portaLinha.setAttribute("stroke", cor);
   if (comSeta) {
     const triangulo = trianguloDaSeta(pontos);
     const poligono = triangulo ? pontosDoPoligono(triangulo) : "";

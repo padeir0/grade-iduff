@@ -2,21 +2,37 @@
   {
     "arquivo": "matematica.json",
     "curso": "Matemática Computacional",
-    "grade": "77.01.003"
+    "grade": "77.01.003",
+    "campus": "Volta Redonda"
   },
   {
     "arquivo": "fisica.json",
     "curso": "Física Computacional",
-    "grade": "76.01.003"
+    "grade": "76.01.003",
+    "campus": "Volta Redonda"
   },
   {
     "arquivo": "quimica_bacharelado.json",
     "curso": "Química Tecnológica",
-    "grade": "78.01.002"
+    "grade": "78.01.002",
+    "campus": "Volta Redonda"
   },
   {
     "arquivo": "quimica_licenciatura.json",
     "curso": "Química (Volta Redonda)",
-    "grade": "78.02.005"
+    "grade": "78.02.005",
+    "campus": "Volta Redonda"
+  },
+  {
+    "arquivo": "administracao.json",
+    "curso": "Administração (Volta Redonda)",
+    "grade": "53.01.002",
+    "campus": "Volta Redonda"
+  },
+  {
+    "arquivo": "geografia.json",
+    "curso": "Geografia",
+    "grade": "3.01.004",
+    "campus": "Niterói"
   }
 ]

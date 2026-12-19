@@ -106,11 +106,11 @@ export function criarAba(app) {
     atual?.fechar();
   }
 
-  function mostrar(codigo, conteudo) {
+  function mostrar(codigo, conteudo, titulo) {
     fecharPopover();
     const registro = {};
     const janela = app.popover.ancorar({
-      codigo, conteudo, aoFechar() {
+      codigo, conteudo, titulo, aoFechar() {
         if (popover === registro) popover = null;
       },
     });
@@ -219,7 +219,6 @@ export function criarAba(app) {
     if (!ativo || !estado.grade) return;
     const caixa = elemento("div", "ed-popover g-janela");
     caixa.dataset.ui = "ed-seletor-contato";
-    caixa.append(elemento("h2", "ed-titulo", "Ponto de contato"));
     const lista = elemento("select", "g-campo");
     for (const candidato of candidatos) {
       const item = elemento("option", "", rotuloContato(candidato));
@@ -233,7 +232,7 @@ export function criarAba(app) {
     const faces = elemento("div", "ed-acoes");
     const atual = () => candidatos.find((a) => a.id === lista.value);
     const original = estado.grade;
-    const janela = mostrar(c.codigo, caixa);
+    const janela = mostrar(c.codigo, caixa, "Ponto de contato");
     for (const [face, nome] of [["N", "Cima"], ["E", "Direita"], ["S", "Baixo"], ["W", "Esquerda"]]) {
       const btn = botao(nome);
       btn.addEventListener("click", () => {

@@ -32,9 +32,13 @@ export async function listarGradesEmbutidas(fetcher=globalThis.fetch) {
   return memorizar(fetcher,"grades",async()=>{
     const lista=await json(fetcher,caminhoGrade+"index.json");
     if(!Array.isArray(lista))throw new Error("Índice de grades inválido");
+    const arquivos=new Set();
     for(const item of lista){
       nomeSeguro(item?.arquivo,"json");
-      if(typeof item.curso!=="string"||typeof item.grade!=="string")throw new Error("Entrada inválida no índice de grades");
+      if(typeof item.curso!=="string"||!item.curso.trim()||typeof item.grade!=="string"
+        ||(Object.hasOwn(item,"campus")&&typeof item.campus!=="string")
+        ||arquivos.has(item.arquivo))throw new Error("Entrada inválida no índice de grades");
+      arquivos.add(item.arquivo);
     }
     return lista;
   });

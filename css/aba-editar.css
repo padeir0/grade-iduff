@@ -108,7 +108,6 @@
   color: var(--g-texto, #000);
   background: var(--g-janela, #c0c0c0);
 }
-.ed-titulo { font-size: 1rem; margin: 0; overflow-wrap: anywhere; }
 .ed-codigo { margin: 0; font-size: 0.875rem; overflow-wrap: anywhere; }
 .ed-campo { display: grid; gap: 4px; }
 .ed-campo .g-campo { min-width: 0; width: 100%; min-height: 32px; box-sizing: border-box; }

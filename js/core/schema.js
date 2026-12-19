@@ -40,7 +40,8 @@ export const LIMITE_MENSAGENS = 50;
 
 // Código de disciplina do IdUFF: três letras maiúsculas e cinco dígitos. Escrito
 // com [0-9] e não \d para ninguém precisar lembrar que \d aqui é só ASCII.
-export const PADRAO_CODIGO = /^[A-Z]{3}[0-9]{5}$/;
+export const FONTE_CODIGO = "[A-Z]{3}[0-9]{5}";
+export const PADRAO_CODIGO = new RegExp(`^${FONTE_CODIGO}$`);
 
 export const TIPOS = ["obrigatoria", "optativa", "eletiva"];
 export const FACES = ["N", "E", "S", "W"];
@@ -52,7 +53,7 @@ const PADRAO_COR = /^#[0-9A-Fa-f]{6}$/;
 const CAMPOS_RAIZ = ["curso", "grade", "periodos", "maximoPeriodos", "disciplinas"];
 const CAMPOS_DISCIPLINA = [
   "nome", "tipo", "periodo", "cargaHoraria", "cargaHorariaMinima",
-  "ementa", "conteudo", "bibBasica", "bibComp", "pre", "co", "view", "student",
+  "ementa", "conteudo", "guiaDeEstudos", "bibBasica", "bibComp", "pre", "co", "view", "student",
 ];
 const CAMPOS_VIEW = ["noGrafo", "color", "x", "y", "arestas"];
 const CAMPOS_ARESTA = ["saida", "entrada", "quinas"];
@@ -401,6 +402,12 @@ function lerDisciplina(codigo, d, contexto) {
   const cargaHoraria = lerInteiro(d, "cargaHoraria", `${caminho}.cargaHoraria`, fatais, 0);
   const cargaHorariaMinima = lerInteiro(d, "cargaHorariaMinima", `${caminho}.cargaHorariaMinima`, fatais, 0);
   const textos = Object.fromEntries(CAMPOS_TEXTO.map((c) => [c, lerTexto(d, c, `${caminho}.${c}`, fatais)]));
+
+  // Guia suplementar, independente das ementas oficiais do IdUFF.
+  if (presente(d, "guiaDeEstudos")) {
+    if (typeof d.guiaDeEstudos === "string") textos.guiaDeEstudos = d.guiaDeEstudos;
+    else descartes.add(`${caminho}.guiaDeEstudos: esperado texto, descartado`);
+  }
 
   const pre = lerRequisitos(d, "pre", codigo, bruto, fatais, descartes);
   const co = lerRequisitos(d, "co", codigo, bruto, fatais, descartes);

@@ -416,8 +416,8 @@ test("leitura.js é puro: só importa graph.js, sem DOM nem APIs de Node", () =>
 const DIR = new URL("../../data/matriz-json/", import.meta.url);
 const arquivos = readdirSync(DIR).filter((a) => a.endsWith(".json") && a !== "index.json");
 
-test("há os 4 arquivos de grade reais", () => {
-  assert.equal(arquivos.length, 4);
+test("há os 6 arquivos de grade reais", () => {
+  assert.equal(arquivos.length, 6);
 });
 
 for (const arquivo of arquivos) {

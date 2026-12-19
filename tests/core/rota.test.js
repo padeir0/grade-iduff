@@ -77,7 +77,7 @@ const par = (x = 400, y = 100, extra = {}) => grade({ A: no(0, 0), B: no(x, y, {
 // ---------- constantes e faces ----------
 
 test("constantes e chave de aresta", () => {
-  assert.deepEqual([LADO_NO, STUB, PASSO_CONTATO, ESPESSURA_ARESTA], [128, 16, 8, 4]);
+  assert.deepEqual([LADO_NO, STUB, PASSO_CONTATO, ESPESSURA_ARESTA], [128, 16, 12, 4]);
   assert.equal(chaveAresta("B", "A"), "B:A");
 });
 

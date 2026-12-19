@@ -110,3 +110,7 @@
 @media (max-width: 420px), (max-height: 420px) {
   .tutorial-assistente { width: 44px; max-height: 52px; }
 }
+
+.tutorial-links { display: grid; gap: 4px; padding: 0 8px; }
+.tutorial-links:empty { display: none; }
+.tutorial-links a { display: flex; align-items: center; min-height: 44px; color: #000080; overflow-wrap: anywhere; }

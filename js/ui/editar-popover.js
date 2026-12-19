@@ -29,7 +29,6 @@ export function mostrarEditor(app, codigo, mostrar, vigente) {
   const form = elemento("form", "ed-popover g-janela");
   form.dataset.ui = "popover-edicao";
   form.dataset.codigo = codigo;
-  const titulo = elemento("h2", "ed-titulo", d.nome ?? codigo);
   const codigoEl = elemento("p", "ed-codigo", codigo);
   const concluida = elemento("input");
   concluida.type = "checkbox";
@@ -75,10 +74,10 @@ export function mostrarEditor(app, codigo, mostrar, vigente) {
   remover.classList.add("ed-remover");
   const acoes = elemento("div", "ed-acoes");
   acoes.append(salvar, cancelar);
-  form.append(titulo, codigoEl, campo("Concluída", concluida),
+  form.append(codigoEl, campo("Concluída", concluida),
     campo("Média", media), campo("Nota VS", vs), campo("Dificuldade", dificuldade),
     campo("Cor", grupoCor), errosEl, acoes, remover);
-  const janela = mostrar(codigo, form);
+  const janela = mostrar(codigo, form, d.nome || codigo);
   cancelar.addEventListener("click", () => janela.fechar());
 
   function atualAindaValido() {

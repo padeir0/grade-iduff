@@ -38,7 +38,7 @@ function montar(){
 }
 test("camadas, nó seguro, rota e atualização incremental do rascunho",()=>{
   const {estado,grafo,atualizar}=montar();
-  assert.deepEqual(grafo.camadas.mundo.children,[grafo.camadas.arestas,grafo.camadas.nos,grafo.camadas.ferramentas]);
+  assert.deepEqual(grafo.camadas.mundo.children,[grafo.camadas.arestas,grafo.camadas.nos,grafo.camadas.portas,grafo.camadas.ferramentas]);
   assert.equal(grafo.camadas.arestas.tag,"svg");
   const a=grafo.elementoDoNo("A"),b=grafo.elementoDoNo("B");
   assert.equal(a.children.find(n=>n.tem("no__nome")).textContent,"<b>x</b>");
@@ -48,20 +48,26 @@ test("camadas, nó seguro, rota e atualização incremental do rascunho",()=>{
   assert.notEqual(grafo.elemento.style.touchAction,"none");
   const rota=grafo.camadas.arestas.firstChild;
   assert.ok(rota);
+  const porta=grafo.camadas.portas.firstChild;
+  assert.ok(porta);
+  assert.equal(grafo.camadas.portas.style.pointerEvents,"none");
+  const portaAntes=porta.children[1].getAttribute("d");
   const transform=a.style.transform;
   estado.grade.disciplinas.A.view.x=30;atualizar();
   assert.equal(grafo.elementoDoNo("A"),a);assert.equal(grafo.elementoDoNo("B"),b);
   assert.notEqual(a.style.transform,transform);
   assert.equal(grafo.camadas.arestas.firstChild,rota);
+  assert.equal(grafo.camadas.portas.firstChild,porta);
+  assert.notEqual(porta.children[1].getAttribute("d"),portaAntes);
   grafo.definirDestaque({selecionado:"B",pre:new Set(["A"])});
-  assert.ok(a.tem("no--destaque-pre"));assert.ok(rota.tem("aresta--destaque-pre"));
+  assert.ok(a.tem("no--destaque-pre"));assert.ok(rota.tem("aresta--destaque-pre"));assert.ok(porta.tem("aresta--destaque-pre"));
   grafo.definirDestaque(null);assert.equal(a.tem("no--destaque-pre"),false);
   estado.grade.disciplinas.A.view.noGrafo=false;atualizar();
-  assert.ok(b.tem("no--pre-oculto")); assert.equal(grafo.rotas.size,0);
+  assert.ok(b.tem("no--pre-oculto")); assert.equal(grafo.rotas.size,0);assert.equal(grafo.camadas.portas.children.length,0);
   estado.grade.disciplinas.A.view.noGrafo=true;atualizar();
   assert.equal(grafo.elementoDoNo("B"),b); assert.ok(!b.tem("no--pre-oculto"));
   estado.grade=null;atualizar();
-  assert.equal(grafo.camadas.nos.children.length,0);assert.equal(grafo.rotas.size,0);
+  assert.equal(grafo.camadas.nos.children.length,0);assert.equal(grafo.rotas.size,0);assert.equal(grafo.camadas.portas.children.length,0);
 });
 test("ganchos de clique, pan e zona de ferramenta excluída",()=>{
   const {grafo}=montar();

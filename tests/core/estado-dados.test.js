@@ -1,4 +1,4 @@
-// O `estado` sobre os DADOS reais do repositório (4 grades de 68 a 85 disciplinas,
+// O `estado` sobre os DADOS reais do repositório (6 grades de 68 a 199 disciplinas,
 // com as ementas dos .xls aplicadas). Lê arquivos; por isso fica separado dos
 // testes de módulo. Não mede tempo (teste com relógio é frágil): os tempos e o
 // peso medidos estão no relatório da trilha.
@@ -12,7 +12,7 @@ import { lerEmentas, aplicarEmentas } from "../../js/core/ementas.js";
 const DATA = new URL("../../data/", import.meta.url);
 const ler = (rel) => readFileSync(new URL(rel, DATA), "utf8");
 
-const ARQUIVOS = ["matematica.json", "fisica.json", "quimica_bacharelado.json", "quimica_licenciatura.json"];
+const ARQUIVOS = ["matematica.json", "fisica.json", "quimica_bacharelado.json", "quimica_licenciatura.json", "administracao.json", "geografia.json"];
 const ementas = lerEmentas(JSON.parse(ler("ementas/index.json"))
   .map((nome) => ({ nome, texto: ler(`ementas/${nome}`) })));
 

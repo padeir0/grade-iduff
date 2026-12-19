@@ -21,9 +21,11 @@ const GRADES = [
   ["fisica.json", "Física Computacional", "76.01.003", 39, 29],
   ["quimica_bacharelado.json", "Química Tecnológica", "78.01.002", 47, 38],
   ["quimica_licenciatura.json", "Química (Volta Redonda)", "78.02.005", 47, 31],
+  ["administracao.json", "Administração (Volta Redonda)", "53.01.002", 41, 158],
+  ["geografia.json", "Geografia", "3.01.004", 33, 158],
 ];
-const OBRIGATORIAS = 34 + 39 + 47 + 47; // 167 (spec §3.10)
-const PISO_EMENTAS_OB = 155; // das 167 obrigatórias, as que têm linha nos .xls (spec §3.10)
+const OBRIGATORIAS = 34 + 39 + 47 + 47 + 41 + 33; // 241
+const EMENTAS_OB = 32 + 37 + 44 + 42 + 0 + 28; // 183
 
 const carregar = (arq) => JSON.parse(ler(`matriz-json/${arq}`));
 
@@ -32,22 +34,22 @@ function carregarEmentas() {
   return lerEmentas(nomes.map((nome) => ({ nome, texto: ler(`ementas/${nome}`) })));
 }
 
-test("data/ementas/index.json lista exatamente os .xls da pasta, na ordem Matemática, Física, Química", () => {
+test("data/ementas/index.json lista exatamente os .xls da pasta, na ordem Matemática, Física, Química, ADM, Geografia", () => {
   const nomes = JSON.parse(ler("ementas/index.json"));
-  assert.deepEqual(nomes, ["Matematica-Ementas.xls", "Fisica-Ementas.xls", "Quimica-Ementas.xls"]);
+  assert.deepEqual(nomes, ["Matematica-Ementas.xls", "Fisica-Ementas.xls", "Quimica-Ementas.xls", "Adm-Ementas.xls", "geografia.xls"]);
   const naPasta = readdirSync(new URL("ementas/", DATA)).filter((n) => n.endsWith(".xls")).sort();
   assert.deepEqual([...nomes].sort(), naPasta);
 });
 
-test("os três .xls reais são lidos sem erro (236 disciplinas)", () => {
-  assert.equal(carregarEmentas().size, 236);
+test("os cinco .xls reais são lidos sem erro (466 códigos)", () => {
+  assert.equal(carregarEmentas().size, 466);
 });
 
-test("data/matriz-json/index.json: {arquivo, curso, grade} de cada curso, na ordem da spec, e nada além dos arquivos listados", () => {
+test("data/matriz-json/index.json: {arquivo, curso, grade, campus} de cada curso, e nada além dos arquivos listados", () => {
   const indice = JSON.parse(ler("matriz-json/index.json"));
-  assert.deepEqual(indice, GRADES.map(([arquivo, curso, grade]) => ({ arquivo, curso, grade })));
+  assert.deepEqual(indice, GRADES.map(([arquivo, curso, grade]) => ({ arquivo, curso, grade, campus: arquivo === "geografia.json" ? "Niterói" : "Volta Redonda" })));
   for (const e of indice) {
-    assert.deepEqual(Object.keys(e), ["arquivo", "curso", "grade"]);
+    assert.deepEqual(Object.keys(e), ["arquivo", "curso", "grade", "campus"]);
     const g = carregar(e.arquivo);
     assert.equal(g.curso, e.curso, e.arquivo);
     assert.equal(g.grade, e.grade, e.arquivo);
@@ -78,8 +80,16 @@ for (const [arq, curso, grade, nOb, nOutras] of GRADES) {
 
     // Enxuto (spec §4.6) e sem textos (quem os preenche é o app, spec §3.10).
     for (const d of ds) {
-      assert.ok(!("view" in d) && !("student" in d));
-      assert.deepEqual([d.ementa, d.conteudo, d.bibBasica, d.bibComp], ["", "", "", ""]);
+      if (arq === "matematica.json") {
+        // Base 768e183: edição autoral já incluía textos, view, aluno e guia.
+        assert.ok(d.view && d.student);
+        assert.equal(typeof d.guiaDeEstudos, "string");
+        assert.ok(d.guiaDeEstudos.trim());
+      } else {
+        assert.ok(!("view" in d) && !("student" in d));
+        assert.deepEqual([d.ementa, d.conteudo, d.bibBasica, d.bibComp], ["", "", "", ""]);
+        assert.ok(!("guiaDeEstudos" in d));
+      }
       assert.ok(Array.isArray(d.co));
     }
     // Obrigatórias por período, depois as não periodizadas.
@@ -117,7 +127,7 @@ test("nomes: (Desativada) preservado e hífen de quebra de linha corrigido", () 
   assert.match(carregar("quimica_licenciatura.json").disciplinas.VQI00084.nome, /Teórico-Práticas/);
 });
 
-test("ementas reais sobre as grades regeneradas: piso de 155 das 167 obrigatórias, sem avisos, grade continua válida", () => {
+test("ementas reais sobre as grades regeneradas: 183 das 241 obrigatórias, sem avisos, grade continua válida", () => {
   const m = carregarEmentas();
   let obrigatorias = 0;
   let obPreenchidas = 0;
@@ -136,7 +146,7 @@ test("ementas reais sobre as grades regeneradas: piso de 155 das 167 obrigatóri
     assert.deepEqual(v.descartes, [], arq);
   }
   assert.equal(obrigatorias, OBRIGATORIAS);
-  assert.ok(obPreenchidas >= PISO_EMENTAS_OB, `${obPreenchidas} < ${PISO_EMENTAS_OB}`);
+  assert.equal(obPreenchidas, EMENTAS_OB);
 });
 
 test("ementas reais: aplicar de novo não muda nada (idempotente)", () => {

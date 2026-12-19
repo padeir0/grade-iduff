@@ -11,6 +11,7 @@
 
 import { carregarEmbutida, carregarArquivo, atualizarEmentas } from "../carregar.js";
 import { listarGradesEmbutidas } from "../dados.js";
+import { agruparGrades } from "../core/catalogo.js";
 import { nomeArquivo, serializar } from "../core/schema.js";
 import {
   CONFIRMACAO_LIMPAR_TUDO, TIPOS_ARQUIVO, caixaFalhaCopiar, caixaFalhaExportar, caixaMuitoGrande,
@@ -62,6 +63,21 @@ export function criarAba(app) {
   document.body.append(soltar);
   let ativo=false;
   let botoesGrade=[];
+  function fecharCatalogo({ restaurarFoco = false } = {}) {
+    for (const grupo of lista.querySelectorAll("details[open]")) {
+      if (restaurarFoco && grupo.contains(document.activeElement)) grupo.querySelector("summary").focus();
+      grupo.open = false;
+    }
+  }
+  function foraCatalogo(ev) {
+    if (!lista.contains(ev.target)) fecharCatalogo();
+  }
+  function escCatalogo(ev) {
+    if (ev.key !== "Escape" || app.mensagens.abertas || !lista.querySelector("details[open]")) return;
+    fecharCatalogo({ restaurarFoco: true });
+    ev.preventDefault();
+    ev.stopPropagation();
+  }
   function atualizar(){
     const tem=!!app.estado.grade;
     const bloqueado=ocupado||app.estado.emGesto;
@@ -82,13 +98,25 @@ export function criarAba(app) {
     botaoRecarregar.hidden=true;
     try{
       const itens=await listarGradesEmbutidas();
-      botoesGrade=itens.map(({arquivo,curso,grade})=>{
-        const b=el("button",{type:"button",class:"g-botao aba-importar__grade","data-ui":"grade-embutida","data-arquivo":arquivo},
-          el("span",{},curso),el("span",{class:"aba-importar__codigo"},grade));
-        b.addEventListener("click",()=>executar(()=>carregarEmbutida(app,arquivo),"Abrindo grade…"));
-        return b;
+      botoesGrade=[];
+      const grupos = agruparGrades(itens).map(({ campus, grades }) => {
+        const pasta = el("details", { class: "aba-importar__pasta", "data-campus": campus },
+          el("summary", { class: "aba-importar__campus" }, campus));
+        const cursos = el("ul", { class: "aba-importar__cursos" });
+        for (const { arquivo, curso, grade } of grades) {
+          const b = el("button", {type:"button",class:"g-botao aba-importar__grade","data-ui":"grade-embutida","data-arquivo":arquivo},
+            el("span",{},curso),el("span",{class:"aba-importar__codigo"},grade));
+          b.addEventListener("click", () => {
+            fecharCatalogo({ restaurarFoco: true });
+            executar(() => carregarEmbutida(app, arquivo), "Abrindo grade…");
+          });
+          botoesGrade.push(b);
+          cursos.append(el("li", {}, b));
+        }
+        pasta.append(cursos);
+        return el("li", {}, pasta);
       });
-      lista.replaceChildren(...botoesGrade.map(b=>el("li",{},b)));
+      lista.replaceChildren(...grupos);
       estadoLista.textContent=itens.length?"":"Nenhuma grade embutida.";
       atualizar();
     }catch(e){
@@ -150,16 +178,29 @@ export function criarAba(app) {
   }
   atualizar();
   return {id:"importar",titulo:"Importar/Exportar",painel,get pronta(){return pronta??Promise.resolve();},
+    async revelarGrade(arquivo) {
+      await pronta;
+      fecharCatalogo();
+      const botao = botoesGrade.find(b => b.dataset.arquivo === arquivo);
+      if (!botao) return;
+      botao.closest("details").open = true;
+      botao.scrollIntoView({block: "nearest", inline: "nearest"});
+    },
     aoAtivar(){
       ativo=true;app.grafo.definirModo({nome:"fixo"});
       pronta??=carregarLista();
       desligarEstado=app.estado.aoMudar(atualizar);atualizar();
+      document.addEventListener("pointerdown", foraCatalogo, true);
+      document.addEventListener("keydown", escCatalogo, true);
       document.addEventListener("dragover",dragover);
       document.addEventListener("dragleave",dragleave);
       document.addEventListener("drop",drop);
     },
     aoDesativar(){
       ativo=false;desligarEstado?.();desligarEstado=null;
+      fecharCatalogo();
+      document.removeEventListener("pointerdown", foraCatalogo, true);
+      document.removeEventListener("keydown", escCatalogo, true);
       modalAberto?.cancelar();soltar.classList.remove("aba-importar__soltar--ativo");
       document.removeEventListener("dragover",dragover);
       document.removeEventListener("dragleave",dragleave);

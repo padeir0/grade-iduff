@@ -1,8 +1,8 @@
 // Snippet para COLAR NO CONSOLE DO NAVEGADOR (Chrome/Firefox). Faz no navegador
-// o que gerar-matrizes.mjs faz no Node: converte os 4 PDFs de data/matriz-pdf/
+// o que gerar-matrizes.mjs faz no Node: converte os 6 PDFs de data/matriz-pdf/
 // com o conversor do site (js/pdf/iduff2json.js) e COMPARA o resultado com os
 // arquivos de data/matriz-json/. Serve para confirmar que o navegador (pdf.js
-// do CDN) produz exatamente o mesmo texto que o script de Node produziu.
+// do CDN) produz os mesmos dados do script de Node, preservando grades personalizadas.
 //
 // Como usar:
 //   1. Na raiz do repositório:  python3 -m http.server
@@ -19,13 +19,6 @@
   const RAIZ = new URL(globalThis.RAIZ_GRADE || "/", location.href);
   const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
   const WORKER = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  const CURSOS = [
-    ["matematica.pdf", "matematica.json"],
-    ["Fisica.pdf", "fisica.json"],
-    ["Quimica_Bacharel.pdf", "quimica_bacharelado.json"],
-    ["Quimica_Licenciatura.pdf", "quimica_licenciatura.json"],
-  ];
-
   if (!globalThis.pdfjsLib) {
     await new Promise((ok, erro) => {
       const s = document.createElement("script");
@@ -38,7 +31,7 @@
   globalThis.pdfjsLib.GlobalWorkerOptions.workerSrc = WORKER;
 
   const { iduff2json } = await import(new URL("js/pdf/iduff2json.js", RAIZ));
-  const { serializarMatriz } = await import(new URL("js/core/iduff.js", RAIZ));
+  const { CURSOS, compararMatriz } = await import(new URL("vibe-scratch/matrizes-apoio.js", RAIZ));
   const buscar = async (rel) => {
     const r = await fetch(new URL(rel, RAIZ));
     if (!r.ok) throw new Error(`${rel}: HTTP ${r.status}`);
@@ -58,18 +51,26 @@
     const { json: grade, warnings } = await iduff2json(globalThis.pdfjsLib, bytes);
     console.log(`${pdf}: ${Object.keys(grade.disciplinas).length} disciplinas, ${warnings.length} aviso(s)`);
     for (const w of warnings) console.log(`   aviso: ${w}`);
-    arquivos.push([json, serializarMatriz(grade), grade]);
+    const resposta = await fetch(new URL(`data/matriz-json/${json}`, RAIZ));
+    if (!resposta.ok && resposta.status !== 404) throw new Error(`${json}: HTTP ${resposta.status}`);
+    const atual = resposta.ok ? await resposta.text() : null;
+    const comparacao = compararMatriz(atual, grade);
+    if (comparacao.protegido && !comparacao.igual) throw new Error(`${json}: matriz personalizada divergente; revise manualmente.`);
+    arquivos.push([json, comparacao.texto, grade, comparacao.protegido]);
   }
-  const indice = arquivos.map(([arquivo, , g]) => ({ arquivo, curso: g.curso, grade: g.grade }));
-  const todos = [...arquivos.map(([nome, texto]) => [nome, texto]), ["index.json", JSON.stringify(indice, null, 2) + "\n"]];
+  const indice = arquivos.map(([arquivo, , g], i) => ({ arquivo, curso: g.curso, grade: g.grade, campus: CURSOS[i][2] }));
+  const todos = [...arquivos.map(([nome, texto, , protegido]) => [nome, texto, protegido]), ["index.json", JSON.stringify(indice, null, 2) + "\n"]];
 
   let tudoIgual = true;
-  for (const [nome, texto] of todos) {
-    const atual = await (await buscar(`data/matriz-json/${nome}`)).text();
+  for (const [nome, texto, protegido] of todos) {
+    const r = await fetch(new URL(`data/matriz-json/${nome}`, RAIZ));
+    if (!r.ok && r.status !== 404) throw new Error(`${nome}: HTTP ${r.status}`);
+    const atual = r.ok ? await r.text() : null;
     const igual = atual === texto;
     tudoIgual &&= igual;
     console.log(`${igual ? "idêntico " : "DIFERENTE"} data/matriz-json/${nome}`);
-    if (BAIXAR) baixar(nome, texto);
+    if (BAIXAR && !protegido) baixar(nome, texto);
+    if (protegido) console.log("  Dados personalizados preservados.");
   }
   console.log(tudoIgual ? "OK: o navegador gera exatamente os arquivos do repositório." : "ATENÇÃO: há diferenças.");
   return tudoIgual;

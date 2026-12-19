@@ -140,7 +140,7 @@ test("incremental: acrescentar futuro não muda colunas anteriores, e reorganiza
   conferirRotas(g);
 });
 
-for (const arquivo of ["matematica", "fisica", "quimica_bacharelado", "quimica_licenciatura"]) {
+for (const arquivo of ["matematica", "fisica", "quimica_bacharelado", "quimica_licenciatura", "administracao", "geografia"]) {
   test(`rotas I1–I3 em ${arquivo}: ambos os layouts e distribuição`, () => {
     const grade = validarGrade(readFileSync(new URL(`../../data/matriz-json/${arquivo}.json`, import.meta.url), "utf8")).grade;
     for (const algoritmo of ["simultaneo", "incremental"]) {

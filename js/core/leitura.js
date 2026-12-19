@@ -186,6 +186,7 @@ export function montarFicha(grade, codigo) {
     coPor: [...coPor(codigo, grade)].map(item),
     ementa: texto(d.ementa),
     conteudo: texto(d.conteudo),
+    guiaDeEstudos: texto(d.guiaDeEstudos),
     bibBasica: texto(d.bibBasica),
     bibComp: texto(d.bibComp),
     situacao: {

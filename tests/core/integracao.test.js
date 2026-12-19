@@ -7,7 +7,7 @@ import { lerEmentas, aplicarEmentas } from "../../js/core/ementas.js";
 import { prepararGrade } from "../../js/core/preparar.js";
 import { posicionar, posicaoLivre, reorganizar } from "../../js/core/layout.js";
 import { corPadrao, corDoTexto, contraste } from "../../js/core/paleta.js";
-import { calcularRotas, completarArestas, definirFace, inserirQuina, LADO_NO, STUB, PASSO_CONTATO } from "../../js/core/rota.js";
+import { calcularRotas, completarArestas, definirFace, inserirQuina, LADO_NO, STUB, MARGEM_CONTATO } from "../../js/core/rota.js";
 import { limitesDosCentros, ajustarATela, mundoParaTela } from "../../js/core/viewport.js";
 import { criarEstado } from "../../js/core/estado.js";
 import { removerDoGrafo, adicionarAoGrafo } from "../../js/core/nografo.js";
@@ -80,7 +80,9 @@ for (const { arquivo } of JSON.parse(ler("matriz-json/index.json"))) {
     assert.deepEqual(validada.fatais, []);
     assert.deepEqual(validada.descartes, []);
     const e = aplicarEmentas(validada.grade, ementas);
-    assert.ok(e.preenchidas > 0);
+    // O XLS de ADM contém apenas códigos VGD de atividades complementares.
+    if (arquivo === "administracao.json") assert.equal(e.preenchidas, 0);
+    else assert.ok(e.preenchidas > 0);
     assert.deepEqual(e.avisos, []);
     const g = preparar(e.grade);
     assert.deepEqual(preparar(g), g);
@@ -155,7 +157,7 @@ test("contatos muito numerosos cabem na face, espaçados e simétricos", () => {
   conferirRotas(g);
   const ys=[...calcularRotas(g).values()].map(r=>r.contatoMae.y);
   assert.equal(new Set(ys).size,ys.length);
-  assert.ok(Math.max(...ys)<=LADO_NO/2-PASSO_CONTATO+eps);
+  assert.ok(Math.max(...ys)<=LADO_NO/2-MARGEM_CONTATO+eps);
   assert.ok(Math.abs(Math.min(...ys)+Math.max(...ys))<eps);
 });
 

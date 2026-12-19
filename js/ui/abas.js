@@ -76,6 +76,7 @@ export function criarGerenciadorDeAbas({ app, menu, abas = ABAS, documento = doc
   menu.aoMudarAba(sincronizar);
 
   return {
+    revelarGradeEmbutida(arquivo) { return instancias.get("importar")?.revelarGrade?.(arquivo); },
     abrirPopover(codigo) {
       instancias.get(ativa)?.abrirPopover?.(codigo);
     },

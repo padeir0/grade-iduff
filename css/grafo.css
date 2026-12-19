@@ -12,6 +12,11 @@
   --g-destaque-co: #f0a000;
 }
 .grafo__nos, .grafo__ferramentas { width: 0; height: 0; overflow: visible; pointer-events: none; }
+/* Contextos de empilhamento: nem o nó selecionado encobre as portas; as
+   ferramentas continuam acima delas e a camada nova não recebe ponteiros. */
+.grafo__nos { z-index: 0; }
+.grafo__portas { z-index: 1; pointer-events: none; }
+.grafo__ferramentas { z-index: 2; }
 .grafo__ferramentas > *, .grafo__tela > * { pointer-events: auto; }
 .no {
   position: absolute; left: 0; top: 0;
@@ -40,7 +45,7 @@
 .aresta--destaque-pre { --cor-destaque: var(--g-destaque-pre); }
 .aresta--destaque-dependente { --cor-destaque: var(--g-destaque-dependente); }
 .aresta--destaque-co { --cor-destaque: var(--g-destaque-co); }
-.aresta:is(.aresta--destaque-pre,.aresta--destaque-dependente,.aresta--destaque-co) .aresta__linha { stroke: var(--cor-destaque); }
+.aresta:is(.aresta--destaque-pre,.aresta--destaque-dependente,.aresta--destaque-co) :is(.aresta__linha, .aresta__porta-linha) { stroke: var(--cor-destaque); }
 .aresta:is(.aresta--destaque-pre,.aresta--destaque-dependente,.aresta--destaque-co) .aresta__seta { fill: var(--cor-destaque); }
 .aresta__area { stroke: transparent; stroke-width: 24px; vector-effect: non-scaling-stroke; pointer-events: none; }
 .grafo[data-modo="editar"] .aresta__area { pointer-events: stroke; cursor: crosshair; }

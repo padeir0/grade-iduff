@@ -6,7 +6,7 @@ const local=async caminho=>new Response(await readFile(new URL("../"+caminho,imp
 test("lista real e cache; grade retornada não compartilha objetos",async()=>{
   let chamadas=0;const f=async p=>{chamadas++;return local(p);};
   const lista=await listarGradesEmbutidas(f);
-  assert.equal(lista.length,4);
+  assert.equal(lista.length,6);
   await listarGradesEmbutidas(f);assert.equal(chamadas,1);
   const a=await lerGradeEmbutida(lista[0].arquivo,f);
   const b=await lerGradeEmbutida(lista[0].arquivo,f);
@@ -18,7 +18,7 @@ test("ementas carregadas sob demanda e cache de sucesso",async()=>{
   assert.equal(paths.length,0);
   const [a,b]=await Promise.all([carregarEmentas(f),carregarEmentas(f)]);
   assert.equal(a,b);assert.ok(a.size>200);
-  assert.equal(paths.length,4);
+  assert.equal(paths.length,6);
 });
 test("falha de rede não entra em cache e pode ser repetida",async()=>{
   let falhar=true;

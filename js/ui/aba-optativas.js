@@ -1,5 +1,5 @@
 // Aba Optativas: orquestra ações do estado e usa o grafo somente pelo contrato.
-import { adicionarAoGrafo, listarForaDoGrafo } from "../core/nografo.js";
+import { adicionarAoGrafo, listarForaDoGrafo, filtrarForaDoGrafo } from "../core/nografo.js";
 import { posicaoLivre } from "../core/layout.js";
 import { corPadrao } from "../core/paleta.js";
 import { completarArestas, LADO_NO, STUB } from "../core/rota.js";
@@ -25,7 +25,13 @@ export function criarAba(app) {
   const painel = elemento("div", "optativas");
   const lista = elemento("div", "optativas-lista");
   lista.dataset.ui = "lista-optativas";
-  painel.append(lista);
+  const rotuloBusca = elemento("label", "optativas-busca", "Pesquisar disciplinas");
+  const busca = elemento("input", "g-campo");
+  busca.type = "search";
+  busca.placeholder = "Nome ou código";
+  busca.dataset.ui = "buscar-optativas";
+  rotuloBusca.append(busca);
+  painel.append(rotuloBusca, lista);
   let ativa = false;
   let fora = new Set();
 
@@ -94,9 +100,11 @@ export function criarAba(app) {
 
   function renderizar() {
     arrasto.cancelar();
-    const scroll = lista.scrollTop;
+    const scroll = painel.scrollTop;
     const listas = listarForaDoGrafo(estado.grade);
     fora = new Set(Object.values(listas).flat().map(({ codigo }) => codigo));
+    const filtradas = filtrarForaDoGrafo(listas, busca.value);
+    busca.disabled = !estado.grade;
     lista.replaceChildren();
     if (!estado.grade) {
       lista.append(elemento("p", "optativas-vazio", "Abra uma grade para listar as disciplinas."));
@@ -106,17 +114,23 @@ export function criarAba(app) {
         secao.append(elemento("h2", "optativas-titulo", titulo));
         if (listas[chave].length === 0) {
           secao.append(elemento("p", "optativas-vazio", vazio));
+        } else if (filtradas[chave].length === 0) {
+          secao.append(elemento("p", "optativas-vazio", "Nenhum resultado."));
         } else {
           const itens = elemento("ul", "g-lista optativas-itens");
-          for (const d of listas[chave]) itens.append(criarItem(d));
+          for (const d of filtradas[chave]) itens.append(criarItem(d));
           secao.append(itens);
         }
         lista.append(secao);
       }
     }
-    lista.scrollTop = scroll;
+    painel.scrollTop = scroll;
   }
 
+  busca.addEventListener("input", () => {
+    painel.scrollTop = 0;
+    renderizar();
+  });
   estado.aoMudar(({ origem }) => {
     // Notificação de persistência não altera o conteúdo nem deve abortar um drag.
     // Movimentos no modo Editar chegam a cada pointermove. O painel oculto

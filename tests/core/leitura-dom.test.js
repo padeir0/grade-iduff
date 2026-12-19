@@ -114,7 +114,7 @@ test("nome e textos com HTML entram como texto, nunca como elementos", () => {
   g.disciplinas[F].bibComp = "</div><div>";
   g.disciplinas[P].nome = "<u>pré</u>";
   const raiz = renderizar(g, F);
-  assert.equal(raiz.buscar("leitura__nome")[0].textContent, "<b>x</b>");
+  assert.equal(raiz.getAttribute("aria-label"), "Detalhes de <b>x</b>");
   assert.deepEqual(raiz.buscar("leitura__texto").map((n) => n.textContent), [
     "<script>alert(1)</script>\nsegunda linha",
     "<img src=x onerror=alert(1)>",
@@ -126,7 +126,7 @@ test("nome e textos com HTML entram como texto, nunca como elementos", () => {
   const tags = new Set();
   const visitar = (n) => { tags.add(n.tag); n.filhos.forEach(visitar); };
   visitar(raiz);
-  assert.deepEqual([...tags].sort(), ["dd", "div", "dl", "h2", "h3", "header", "li", "p", "section", "span", "ul", "dt"].sort());
+  assert.deepEqual([...tags].sort(), ["dd", "div", "dl", "h3", "header", "li", "p", "section", "span", "ul", "dt"].sort());
 });
 
 test("o texto das seções vai inteiro e sem alteração, com as quebras de linha", () => {
@@ -163,8 +163,9 @@ test("cabeçalho fixo e corpo rolável: a situação é a primeira coisa do corp
   assert.ok(raiz.filhos[0].tem("leitura__cabecalho"));
   assert.ok(raiz.filhos[1].tem("leitura__corpo"));
   assert.ok(raiz.filhos[1].filhos[0].buscar("leitura__dados").length === 1);
-  // O nome e a meta ficam no cabeçalho, não no corpo.
-  assert.equal(raiz.filhos[0].buscar("leitura__nome").length, 1);
+  // O nome fica na casca compartilhada, a meta fica no cabeçalho de leitura.
+  assert.equal(raiz.filhos[0].buscar("leitura__nome").length, 0);
+  assert.equal(raiz.filhos[0].buscar("leitura__meta").length, 1);
   assert.equal(raiz.filhos[1].buscar("leitura__nome").length, 0);
 });
 
@@ -258,7 +259,7 @@ test("meta: código, tipo, período e carga; optativa não repete 'Optativa'", (
 test("nome vazio: o título é o código", () => {
   const g = grade();
   g.disciplinas[F].nome = "";
-  assert.equal(renderizar(g, F).buscar("leitura__nome")[0].textContent, F);
+  assert.equal(renderizar(g, F).getAttribute("aria-label"), `Detalhes de ${F}`);
 });
 
 // ---------- refazer o conteúdo ----------
@@ -328,4 +329,14 @@ test("só aba-visualizar.js toca o document global; o resto recebe `doc` por par
     const codigo = fonte.replace(/\/\/.*$/gm, "");
     assert.doesNotMatch(codigo, /\b(document|window|globalThis)\b/, arquivo);
   }
+});
+
+test("guia de estudos em seção própria após conteúdo, texto literal e oculto quando vazio", () => {
+  const g = grade();
+  Object.assign(g.disciplinas[F], { conteudo: "C", guiaDeEstudos: "<b>guia</b>\n\ntexto", bibBasica: "B" });
+  const raiz = renderizar(g, F);
+  assert.deepEqual(titulos(raiz).slice(-3), ["Conteúdo programático", "Guia de estudos", "Bibliografia básica"]);
+  assert.equal(raiz.buscar("leitura__texto")[1].textContent, "<b>guia</b>\n\ntexto");
+  g.disciplinas[F].guiaDeEstudos = " \n ";
+  assert.ok(!titulos(renderizar(g, F)).includes("Guia de estudos"));
 });

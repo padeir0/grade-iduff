@@ -154,7 +154,7 @@ test("a saída passa pelo round-trip do schema", () => {
 
 test("as grades embutidas ficam preparadas e sobrevivem ao round-trip", () => {
   const base = new URL("../../data/matriz-json/", import.meta.url);
-  for (const nome of ["fisica", "matematica", "quimica_bacharelado", "quimica_licenciatura"]) {
+  for (const nome of ["fisica", "matematica", "quimica_bacharelado", "quimica_licenciatura", "administracao", "geografia"]) {
     const saida = prepararGrade(validar(readFileSync(new URL(`${nome}.json`, base), "utf8")), deps());
     for (const d of Object.values(saida.disciplinas)) {
       assert.ok(d.student);

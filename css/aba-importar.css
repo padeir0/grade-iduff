@@ -80,8 +80,7 @@
   font-weight: bold;
 }
 
-/* Lista de grades: um botão largo por grade, curso e código na mesma linha
-   quando cabe. */
+/* Catálogo em árvore, rolável mesmo com muitas grades. */
 .aba-importar__grades {
   display: flex;
   flex-direction: column;
@@ -89,8 +88,12 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  max-height: min(220px, 32vh);
+  overflow: auto;
+  overscroll-behavior: contain;
 }
-
+.aba-importar__campus { box-sizing: border-box; min-height: 44px; padding: 10px 8px; cursor: pointer; font-weight: bold; }
+.aba-importar__cursos { list-style: none; padding: 0 0 0 12px; margin: 0; display: grid; gap: 3px; border-left: 1px dotted var(--g-borda-escura, #808080); }
 .aba-importar__grade {
   display: flex;
   flex-wrap: wrap;

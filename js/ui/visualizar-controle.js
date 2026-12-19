@@ -50,6 +50,7 @@ export function criarControleVisualizar({ grafo, estado, popover, doc, conteudo 
     const registro = { handle: null, raiz, fechado: false };
     const handle = popover.ancorar({
       codigo: selecionado,
+      titulo: grade.disciplinas[selecionado].nome || selecionado,
       conteudo: raiz,
       aoFechar() {
         registro.fechado = true;

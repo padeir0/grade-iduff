@@ -24,7 +24,7 @@ import {
 
 export { ParseError };
 
-const CODE = /^V[A-Z]{2}\d{5}$/;
+import { PADRAO_CODIGO as CODE } from "../core/schema.js";
 const PERIOD_HEADING = /^(\d+)º$/; // "1º" seguido de "período"
 
 const COLUMNS = ["codigo", "nome", "tipo", "cht", "chp", "ches", "chtotal",
