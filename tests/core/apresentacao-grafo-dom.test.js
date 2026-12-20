@@ -52,6 +52,7 @@ test("camadas, nó seguro, rota e atualização incremental do rascunho",()=>{
   assert.ok(porta);
   assert.equal(grafo.camadas.portas.style.pointerEvents,"none");
   const portaAntes=porta.children[1].getAttribute("d");
+  assert.equal((portaAntes.match(/M/g)??[]).length,1);
   const transform=a.style.transform;
   estado.grade.disciplinas.A.view.x=30;atualizar();
   assert.equal(grafo.elementoDoNo("A"),a);assert.equal(grafo.elementoDoNo("B"),b);
@@ -81,4 +82,22 @@ test("ganchos de clique, pan e zona de ferramenta excluída",()=>{
   evento("pointerdown",grafo.camadas.ferramentas);evento("pointerup",grafo.camadas.ferramentas);
   assert.deepEqual(log,["A"]);
   evento("pointerdown",e);evento("pointerup",e);assert.deepEqual(log,["A","fundo"]);
+});
+
+test("pré tem porta só na mãe, co conserva duas; recomendação não substitui destaque",()=>{
+  const {estado,grafo,atualizar}=montar();
+  const pre=grafo.camadas.portas.firstChild.children[1].getAttribute("d");
+  assert.equal((pre.match(/M/g)??[]).length,1);
+  grafo.definirRecomendadas(["A"]);
+  grafo.definirDestaque({selecionado:"B",pre:new Set(["A"])});
+  assert.ok(grafo.elementoDoNo("A").tem("no--recomendada"));
+  assert.ok(grafo.elementoDoNo("A").tem("no--destaque-pre"));
+  estado.grade.disciplinas.B.pre=[];
+  estado.grade.disciplinas.B.co=["A"];
+  atualizar();
+  const co=grafo.camadas.portas.firstChild.children[1].getAttribute("d");
+  assert.equal((co.match(/M/g)??[]).length,2);
+  grafo.definirRecomendadas([]);
+  assert.ok(!grafo.elementoDoNo("A").tem("no--recomendada"));
+  assert.ok(grafo.elementoDoNo("A").tem("no--destaque-pre"));
 });

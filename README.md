@@ -20,13 +20,14 @@ Sem build, bundler, backend ou instalação de dependências para o site e teste
 
 ## Uso
 
-- **Importar/Exportar:** escolher uma das seis grades embutidas, agrupadas por campus, abrir matriz curricular PDF do IdUFF ou JSON, exportar/copiar JSON, atualizar ementas, limpar com confirmação.
-- **Visualizar:** tocar no nó para ver relações e ficha com ementa, conteúdo, guia de estudos (quando disponível) e bibliografias; fechar a ficha pelo × ou tocar fora.
+- **Importar/Exportar:** escolher uma das seis grades embutidas, agrupadas por campus em uma barra de menus, abrir matriz curricular PDF do IdUFF ou JSON, importar histórico escolar PDF sobre a matriz correspondente, exportar/copiar JSON, atualizar ementas, limpar com confirmação.
+- **Leitura (fora de Editar):** tocar no nó para ver relações e ficha com ementa, conteúdo, guia de estudos (quando disponível) e bibliografias; fechar a ficha pelo × ou tocar fora.
 - **Editar:** mover nós, alterar faces e quinas, editar notas/cor/dificuldade, marcar conclusão, remover do grafo, reorganizar. Cada ação concluída é desfazível (barra ou Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z).
-- **Optativas:** pesquisar por nome ou código e adicionar disciplinas fora do grafo por botão ou arrasto; requisitos ocultos são indicados por `!` nos dependentes diretos e transitivos. Remover do grafo não apaga os dados acadêmicos.
+- **Optativas (no topo de Editar):** pesquisar por nome ou código e adicionar disciplinas fora do grafo por botão ou arrasto; requisitos ocultos são indicados por `!` nos dependentes diretos e transitivos. Remover do grafo não apaga os dados acadêmicos.
+- **Planejamento (Editar):** informar o teto de horas comum e, opcionalmente, limites individuais. O símbolo ◆ marca recomendações para o próximo período. Reorganizar permite escolher Oficial ou De acordo com as preferências do usuário; a previsão não muda períodos oficiais nem conclusões.
 - Fundo: arrastar para pan, roda/pinça para zoom. Toque longo equivale ao botão direito nas quinas; na alça do menu, segurar e arrastar muda a altura. O corpo do menu rola normalmente. Em zoom muito distante, os alvos de edição diminuem para não encobrir o nó; aproxime para manipular contatos densos.
 
-A grade é salva automaticamente em `grade:v1`; as preferências de altura do menu em `grade:v1:ui`. Se o navegador bloquear o armazenamento, exporte um backup. Histórico e viewport não são persistidos. O tutorial usa somente memória, sem carregar ou salvar o estado pessoal.
+A grade é salva automaticamente em `grade:v1`; as preferências de altura do menu em `grade:v1:ui`. Se o navegador bloquear o armazenamento, exporte um backup. Histórico de desfazer, viewport e limites do planejamento são da sessão. A importação escolar salva apenas os campos de aluno compatíveis com o JSON, nunca o PDF ou os identificadores pessoais. O tutorial usa somente memória, sem carregar ou salvar o estado pessoal.
 
 ## Dados e novos cursos
 
@@ -50,7 +51,7 @@ A raiz contém `curso`, `grade`, `periodos`, `maximoPeriodos` e `disciplinas` (m
 - `js/pdf/`: leitura PDF; `js/dados.js`: fetch/cache dos índices e arquivos.
 - `css/`: tema retrô e estilo das abas. `index.html` e `tutorial.html` compartilham a montagem.
 - `tests/`: testes de núcleo e integração sem dependências. `vibe/`: spec, plano e relatórios. `vibe-scratch/`: ferramentas opcionais de desenvolvimento; não entram no build (inexistente) nem no teste do site.
-- Fase 2: as operações puras de disponibilidade, fechamento de co-requisitos e CH em `core/graph.js` servem a Busca/Semestre; o gerenciador de abas e o destaque do grafo permitem extensão. Fase 3: o layout e a semântica de requisitos poderão receber um planejador separado, que ainda não foi especificado.
+- Fase 2: as operações puras de disponibilidade, fechamento de co-requisitos e CH em `core/graph.js` servem a Busca/Semestre; o gerenciador de abas e o destaque do grafo permitem extensão. Etapa 15: a previsão gulosa e a recomendação vivem em `core/planejamento.js`, a interpretação do histórico em `core/historico-escolar.js`. A previsão inclui todos os códigos, inclusive optativas/eletivas ocultas; não é cálculo de integralização curricular.
 
 ## Limitações conhecidas
 

@@ -154,7 +154,7 @@ export function atualizarAresta(partes, rota, cor) {
   // A área de clique cobre a rota inteira, inclusive o trecho da seta.
   partes.area.setAttribute("d", caminhoSvg(pontos));
   partes.linha.setAttribute("stroke", cor);
-  const portas = [rota.contatoMae, rota.contatoFilho].map(caminhoDaPorta).join(" ");
+  const portas = (comSeta ? [rota.contatoMae] : [rota.contatoMae, rota.contatoFilho]).map(caminhoDaPorta).join(" ");
   partes.portaContorno.setAttribute("d", portas);
   partes.portaLinha.setAttribute("d", portas);
   partes.portaLinha.setAttribute("stroke", cor);

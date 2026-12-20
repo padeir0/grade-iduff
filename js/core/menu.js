@@ -61,5 +61,5 @@ export function atalhoDeHistorico(ev) {
   return ev.shiftKey?"refazer":"desfazer";
 }
 export function decidirInicio({situacao}) {
-  return situacao==="aberta"?{aberto:false,aba:"visualizar",ajustar:true}:{aberto:true,aba:"importar",ajustar:false};
+  return situacao==="aberta"?{aberto:false,aba:"importar",ajustar:true}:{aberto:true,aba:"importar",ajustar:false};
 }

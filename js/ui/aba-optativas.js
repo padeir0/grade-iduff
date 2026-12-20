@@ -20,7 +20,7 @@ function elemento(tag, classe, texto) {
 
 // O painel é independente do renderizador: existe e se atualiza mesmo sem
 // grade. Apenas uma ação confirmada (botão ou soltura válida) altera o estado.
-export function criarAba(app) {
+export function criarPainelOptativas(app) {
   const { estado, grafo, mensagens } = app;
   const painel = elemento("div", "optativas");
   const lista = elemento("div", "optativas-lista");
@@ -41,7 +41,7 @@ export function criarAba(app) {
   }
 
   function adicionar(codigo, ponto) {
-    if (!ativa || !estado.grade || !fora.has(codigo)) return;
+    if (!ativa || !estado.grade || estado.emGesto || !fora.has(codigo)) return;
     const faltantes = preFora(codigo);
     try {
       estado.aplicar("Adicionar ao grafo", (rascunho) => {
@@ -93,7 +93,7 @@ export function criarAba(app) {
     botao.addEventListener("click", () => adicionarAoCentro(codigo));
     item.append(alca, dados, botao);
     item.addEventListener("pointerdown", (ev) => {
-      if (ativa) arrasto.iniciar(ev, item, alca, disciplina);
+      if (ativa && !estado.emGesto) arrasto.iniciar(ev, item, alca, disciplina);
     });
     return item;
   }
@@ -135,23 +135,19 @@ export function criarAba(app) {
     // Notificação de persistência não altera o conteúdo nem deve abortar um drag.
     // Movimentos no modo Editar chegam a cada pointermove. O painel oculto
     // é atualizado ao ativar, sem reconstruir a lista a cada movimento.
-    if (origem !== "persistencia" && (ativa || origem !== "gesto")) renderizar();
+    if (ativa && origem !== "persistencia" && origem !== "gesto") renderizar();
   });
   renderizar();
 
   return {
-    id: "optativas",
-    titulo: "Optativas",
-    painel,
+    painel, adicionarAoCentro,
     aoAtivar() {
       ativa = true;
-      grafo.definirModo({ nome: "fixo" });
       renderizar();
     },
     aoDesativar() {
       ativa = false;
       arrasto.cancelar();
-      grafo.definirDestaque(null);
       // Esta aba nunca cria ferramentas, nem ocupa camadas alheias.
     },
   };

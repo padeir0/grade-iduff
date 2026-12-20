@@ -55,3 +55,26 @@
 .no__aviso { display: none; color: #000; background: #ffdc65; border: 1px solid #222;
   border-radius: 50%; width: 16px; height: 16px; text-align: center; font-weight: bold; line-height: 14px; pointer-events: none; }
 .no--pre-oculto .no__aviso { display: inline-block; }
+
+/* Proposta derivada, independente de cor, conclusão e seleção do nó. */
+.no--recomendada::after {
+  content: "◆";
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fff;
+  color: #164e29;
+  border: 1px solid #164e29;
+  line-height: 1;
+  font-size: 14px;
+  padding: 2px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.grafo__rotulo-coluna {
+  position: absolute; transform: translate(-50%, -100%);
+  padding: 3px 6px; background: #c0c0c0; color: #222; border: 1px solid #333;
+  pointer-events: none; white-space: nowrap; font-size: 16px; font-weight: bold;
+}

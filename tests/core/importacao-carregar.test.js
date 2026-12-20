@@ -22,7 +22,7 @@ for(const nome of ["matematica.json","fisica.json","quimica_bacharelado.json","q
   test(nome+": ementas, posições, rotas e round-trip",async()=>{
     const {app,log}=montar();
     assert.deepEqual(await carregarEmbutida(app,nome,{fetcher:local}),{ok:true});
-    assert.ok(log.includes("visualizar"));assert.ok(log.includes("ajustou"));
+    assert.ok(log.includes("importar"));assert.ok(log.includes("ajustou"));
     const g=app.estado.grade;
     const nos=Object.values(g.disciplinas).filter(d=>d.view.noGrafo);
     assert.ok(nos.every(d=>Number.isFinite(d.view.x)&&Number.isFinite(d.view.y)&&d.view.color));

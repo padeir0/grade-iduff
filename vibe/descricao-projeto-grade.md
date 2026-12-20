@@ -1,5 +1,7 @@
 # Grade UFF — descrição de projeto (interface e dados)
 
+> Atualização da etapa 15: ver `15-more-updates.md` para requisitos específicos de importação do histórico, modos de interação e planejamento; o schema acadêmico permanece inalterado.
+
 Documento para uma IA implementadora. A IA trabalha no repositório `grade` (código, dados e exemplos já existentes; a árvore atual e o que mudar nela estão em §4); este texto **não** repete o conteúdo do repositório, só diz o que mudar nele.
 
 Convenções: **DEVE** = obrigatório; **DEVERIA** = padrão a seguir salvo motivo forte; **PODE / decisão livre** = a IA escolhe. Textos de UI, mensagens e comentários em pt-BR. Chaves do JSON são o contrato e estão em §3; nomes de identificadores no código são livres (siga o estilo do código existente).
@@ -16,9 +18,9 @@ Publicação: GitHub Pages, **100% estático**, todo o código roda no navegador
 
 | Fase | Conteúdo | Situação |
 |---|---|---|
-| 1 | Grafo (pan/zoom, nós, arestas ortogonais), menu inferior, abas **Importar/Exportar**, **Visualizar**, **Editar**, **Optativas**; PDF→JSON integrado; persistência; desfazer/refazer; tutorial; suporte a toque | **Implementar agora** |
+| 1 | Grafo (pan/zoom, nós, arestas ortogonais), menu inferior, abas **Importar/Exportar** e **Editar**; leitura é o modo padrão; optativas em Editar; PDF→JSON integrado; persistência; desfazer/refazer; tutorial; suporte a toque | **Implementar agora** |
 | 2 | Aba **Busca**; aba **Semestre** (§9.1, §9.2) | Descrita, implementar depois |
-| 3 | Aba **Previsão** (algoritmo que conta quantas matérias cada matéria trava e monta uma grade) | Algoritmo será especificado **em documento à parte**; não implementar nem estimar |
+| 3 | Previsão (algoritmo que conta quantas matérias cada matéria trava e monta uma grade) | Recomendação e reorganização implementadas dentro de Editar na etapa 15; não criar aba separada |
 
 O schema (§3) já contém os campos das fases 2 e 3 que forem conhecidos (`cursando`), para não migrar depois. Não crie nada além deles.
 
@@ -163,7 +165,7 @@ Os quatro campos de texto (`ementa`, `conteudo`, `bibBasica`, `bibComp`) vêm do
 
 | Campo | Tipo | Observação |
 |---|---|---|
-| `noGrafo` | boolean | `true`: o nó está desenhado no grafo; `false`: está "fora do grafo" (listado na aba Optativas). Ausente ⇒ ver regra de importação (§3.6) |
+| `noGrafo` | boolean | `true`: o nó está desenhado no grafo; `false`: está "fora do grafo" (listado em Editar, na seção de Optativas). Ausente ⇒ ver regra de importação (§3.6) |
 | `color` | string `#RRGGBB` | fundo do nó; padrão: ver §5.3 |
 | `x`, `y` | números finitos | **centro** do nó em **coordenadas de mundo** (não tela, não %) |
 | `arestas` | objeto `códigoDaOutraPonta → aresta` | uma entrada por elemento de `pre` **e** de `co`; chaves que não estejam em `pre` nem em `co` são descartadas (um código nunca está nos dois, §3.6) |
@@ -361,7 +363,7 @@ O repositório tem hoje (na raiz): `data/matriz-pdf/` (4 PDFs de exemplo), `data
 - I4. A aresta **herda a cor do nó filho** (`view.color` dele). Uma mãe com vários filhos tem arestas de cores diferentes.
 
 **Pontos de contato** (onde a aresta toca o nó):
-- O nó tem 4 faces; as arestas de cada face se distribuem simetricamente em torno do centro: o ponto de contato da aresta *i* de *n* é deslocado por `(i − (n−1)/2) · passo`. O passo nominal é 12 unidades de mundo, reduzido deterministicamente conforme a capacidade da face, com margem de canto de 8 unidades. Uma terminação discreta na cor da aresta atravessa a borda no ponto de contato, sem mudar a geometria da rota. Ordem das arestas na face: determinística, por coordenada da outra ponta (menos cruzamentos), desempate por código.
+- O nó tem 4 faces; as arestas de cada face se distribuem simetricamente em torno do centro: o ponto de contato da aresta *i* de *n* é deslocado por `(i − (n−1)/2) · passo`. O passo nominal é 12 unidades de mundo, reduzido deterministicamente conforme a capacidade da face, com margem de canto de 8 unidades. Uma terminação discreta na cor da aresta atravessa a borda apenas na saída de pré-requisito; co-requisitos conservam ambas as portas, sem mudar a geometria da rota. Ordem das arestas na face: determinística, por coordenada da outra ponta (menos cruzamentos), desempate por código.
 - No modo Editar, o usuário **arrasta o ponto de contato** (em cada ponta da aresta) para outra face do mesmo nó: ao soltar/ao passar para outra região, ele **encaixa na face mais próxima** (N/E/S/W). Só aquela ponta muda; atualiza `saida` ou `entrada`.
 
 **Rota padrão (`quinas: null`)**: para `saida=E`/`entrada=W` com pré à esquerda do filho, a rota anda **metade do caminho na horizontal, depois todo o desnível na vertical, depois a metade restante na horizontal** (dois cantos em `x = (xA + xB)/2`). Simétrico (vertical–horizontal–vertical) para faces N/S opostas. Demais combinações de faces: conector em "L" do roteador geral. Refinamento opcional (o autor quer refinar depois): deslocar o `x` do trecho vertical de arestas diferentes por um pequeno passo determinístico para não coincidirem totalmente.
@@ -394,35 +396,35 @@ O nó **se expande** (popover ancorado ao nó, em espaço de tela, sem escalar c
 - **Editar**: `concluída` (checkbox), `média`, `notaVs`, `dificuldade` (1/2/3/nenhuma), `cor` (paleta), botão **Remover do grafo**, **Salvar** e **Cancelar**. Salvar roda a validação de §3.4; se falhar, mostra o erro **no próprio popover** e não aplica. Salvar vira **uma** entrada do histórico (§5.10).
 - **Segurança**: o conteúdo vem de JSON importável, portanto **não confiável**. Renderizar nome, ementa, conteúdo programático e bibliografias sempre como **texto** (`textContent`), nunca como HTML.
 
-**Remover do grafo**: define `view.noGrafo = false`, descarta posição e rotas dele, e remove as arestas ligadas a ele (as entradas `pre` e os dados continuam intactos; os dados da disciplina **não** são apagados). A disciplina passa a aparecer na aba Optativas, de onde pode voltar ao grafo.
+**Remover do grafo**: define `view.noGrafo = false`, descarta posição e rotas dele, e remove as arestas ligadas a ele (as entradas `pre` e os dados continuam intactos; os dados da disciplina **não** são apagados). A disciplina passa a aparecer em Editar, na seção de Optativas, de onde pode voltar ao grafo.
 
 **Modo Editar, atalho**: cada nó mostra um **checkbox** de "concluída"; clicar nele alterna `concluida` direto (sem popover), um por vez, o que permite marcar várias em sequência. Não altera `media`.
 
 ### 5.7 Layout automático
 
-Roda: ao importar/converter uma grade sem posições, e no botão **Reorganizar** (aba Editar; pede confirmação, descarta quinas manuais e posições, entra no histórico).
+Roda: ao importar/converter uma grade sem posições, e no botão **Reorganizar** (aba Editar; pede confirmação, descarta quinas manuais e posições, entra no histórico). No botão, o layout Oficial usa os períodos curriculares e o layout De acordo com as preferências do usuário usa as colunas calculadas pelo planejamento (NF15), sem alterar os períodos oficiais.
 
 - **Uma coluna por `periodo`** (coluna 1 = período 1, da esquerda para a direita); `x` das colunas fixo e igual para todos os nós do período. Espaço entre colunas ≥ `4·stub`, para caber o trecho vertical da rota padrão.
 - **`y` por simulação física própria** (sem lib): ordem inicial = ordem no JSON; forças de (a) **atração** de cada nó ao baricentro vertical de seus vizinhos (pré e filhos), (b) **colisão** entre quadrados da mesma coluna (sem sobreposição e com folga), (c) leve centralização em `y = 0`. Passos e amortecimento fixos. **Determinística** (sem aleatoriedade), para ser testável.
 - **Co-requisitos** no mesmo período ficam em posições **verticalmente adjacentes** na coluna (atração extra entre os pares `co`), para a aresta tracejada ser curta.
 - Nós já posicionados (`view` válido) ficam **fixos** quando só parte do grafo precisa de layout.
-- Só obrigatórias entram no layout inicial. Optativas/eletivas entram quando o usuário as traz (§5.8, aba Optativas), no centro da área visível ou no ponto de soltura, e as arestas dela aparecem automaticamente (rota padrão) quando os pré-requisitos já estão no grafo, assim como as arestas dos nós já presentes que a têm como pré-requisito.
+- Só obrigatórias entram no layout inicial. Optativas/eletivas entram quando o usuário as traz (§5.8, seção de Optativas em Editar), no centro da área visível ou no ponto de soltura, e as arestas dela aparecem automaticamente (rota padrão) quando os pré-requisitos já estão no grafo, assim como as arestas dos nós já presentes que a têm como pré-requisito.
 - O layout não roda durante o arrasto: no modo Editar o nó se move livremente.
 
 ### 5.8 Menu inferior (abas)
 
 - Janela com **barra de título que funciona como alça**. Recolhido: mostra **só a alça**. **Clique na alça expande; clique de novo recolhe.** A altura é redimensionável **arrastando a alça com o botão direito** (toque: **segurar e arrastar**), com altura mínima e máxima (ex.: 120 px a 60 % da tela). O menu **sobrepõe** o grafo; respeita `safe-area-inset-bottom`.
-- Abas (Fase 1). **A aba define o comportamento do grafo**:
+- Abas (Fase 1). **Somente Editar desvia do comportamento padrão de leitura**:
 
 | Aba | Grafo |
 |---|---|
-| **Importar/Exportar** | visível se houver grade; só pan/zoom, nós fixos |
-| **Visualizar** | pan/zoom; clicar num nó destaca e abre "ver mais" (§5.5) |
+| **Importar/Exportar** | pan/zoom; clicar num nó destaca e abre "ver mais" (§5.5) |
 | **Editar** | arrastar nós, ponto de contato e quinas; clicar aresta para criar quina; popover de edição; checkbox de concluída; desfazer/refazer; Reorganizar |
-| **Optativas** | só pan/zoom; lista lateral/da aba para trazer disciplinas ao grafo |
 
-- Aba **Importar/Exportar**: (1) **Grades embutidas**: lista lida de `data/matriz-json/index.json` (curso + grade, `campus` opcional no índice, agrupado em pastas inicialmente fechadas com fallback Outros); escolher uma carrega-a (com confirmação se já houver grade) e preenche as ementas (§3.10). (2) **Importar arquivo**: aceita `.json` **ou** `.pdf` da Matriz Curricular do IdUFF (detectar pelo conteúdo/extensão), também por arrastar-e-soltar. PDF ⇒ conversão (§4) ⇒ ementas (§3.10) ⇒ layout ⇒ grafo aberto. Mostrar `warnings` do conversor e `ParseError` em caixa de mensagem. (3) **Exportar JSON** (download; opcional "Copiar JSON"). (4) **Limpar tudo** (com confirmação; apaga `grade:v1`). (5) **Atualizar ementas**: busca `data/ementas/` e aplica à grade carregada (§3.10), mostrando o resumo e os avisos; desabilitado sem grade. Substituir uma grade zera o histórico. Limite razoável de tamanho de arquivo (ex. 5 MB).
-- Aba **Optativas**: lista as disciplinas com `noGrafo = false`, em seções **Optativas**, **Eletivas** e **Removidas do grafo** (obrigatórias que o usuário tirou). Nome, código, CH. Filtro local por substring de nome ou código, sem caixa/acentos, preservado na sessão. Trazer ao grafo: **arrastar** (mouse) para o grafo, ou **tocar** no item ("Adicionar ao grafo", que serve também no celular). Entra no histórico.
+- Aba **Importar/Exportar**: (1) **Grades embutidas**: lista lida de `data/matriz-json/index.json` (curso + grade, `campus` opcional no índice, agrupado em uma barra de menus por campus, dropdown flutuante e fallback Outros); escolher uma carrega-a (com confirmação se já houver grade) e preenche as ementas (§3.10). (2) **Importar arquivo**: aceita `.json` **ou** `.pdf` da Matriz Curricular do IdUFF (detectar pelo conteúdo/extensão), também por arrastar-e-soltar. PDF ⇒ conversão (§4) ⇒ ementas (§3.10) ⇒ layout ⇒ grafo aberto. Mostrar `warnings` do conversor e `ParseError` em caixa de mensagem. (3) **Exportar JSON** (download; opcional "Copiar JSON"). (4) **Limpar tudo** (com confirmação; apaga `grade:v1`). (5) **Atualizar ementas**: busca `data/ementas/` e aplica à grade carregada (§3.10), mostrando o resumo e os avisos; desabilitado sem grade. Substituir uma grade zera o histórico. Limite razoável de tamanho de arquivo (ex. 5 MB).
+- No topo de **Editar**, a seção de Optativas lista as disciplinas com `noGrafo = false`, em seções **Optativas**, **Eletivas** e **Removidas do grafo** (obrigatórias que o usuário tirou). Nome, código, CH. Filtro local por substring de nome ou código, sem caixa/acentos, preservado na sessão. Trazer ao grafo: **arrastar** (mouse) para o grafo, ou **tocar** no item ("Adicionar ao grafo", que serve também no celular). Entra no histórico.
+- Importar histórico escolar: PDF separado da matriz, com prévia, correspondência de currículo e uma ação desfazível sobre `student`. Dados pessoais e o PDF permanecem fora do JSON. Ver NF11.
+- Planejamento em Editar: teto de CH por período e overrides locais da sessão; recomendação derivada a partir de todos os códigos, marcada com ◆ e listada. Ver NF14–NF15.
 
 ### 5.9 Estética
 
@@ -430,7 +432,7 @@ Roda: ao importar/converter uma grade sem posições, e no botão **Reorganizar*
 
 ### 5.10 Desfazer / refazer
 
-`Ctrl+Z` desfaz; `Ctrl+Shift+Z` refaz (também `Cmd` no macOS), exceto quando o foco está num campo de texto (aí vale o desfazer nativo). Botões equivalentes na mini-barra. **Granularidade: uma ação do usuário = uma entrada**: um arrasto inteiro (não cada `pointermove`), um "Salvar" do popover, uma remoção, um checkbox, criar/remover quina, trazer disciplina, Reorganizar, Atualizar ementas. Profundidade ≥ 100. Importar/limpar zera o histórico. O histórico **não** é persistido. Implementação por instantâneos do estado (a grade é pequena) ou por patches inversos: decisão livre.
+`Ctrl+Z` desfaz; `Ctrl+Shift+Z` refaz (também `Cmd` no macOS), exceto quando o foco está num campo de texto (aí vale o desfazer nativo). Botões equivalentes na mini-barra. **Granularidade: uma ação do usuário = uma entrada**: um arrasto inteiro (não cada `pointermove`), um "Salvar" do popover, uma remoção, um checkbox, criar/remover quina, trazer disciplina, Reorganizar, Atualizar ementas. Profundidade ≥ 100. Importar/substituir a matriz ou limpar zera o histórico; importar histórico escolar constitui uma ação desfazível sem substituir a matriz. O histórico **não** é persistido. Implementação por instantâneos do estado (a grade é pequena) ou por patches inversos: decisão livre.
 
 ### 5.11 Celular (requisito de primeira classe)
 
@@ -440,7 +442,7 @@ A maioria dos alunos usa só celular. Mapeamento: **botão esquerdo = toque simp
 
 ## 6. Fluxos principais
 
-1. **Primeira visita**: grafo vazio + menu na aba Importar/Exportar → usuário escolhe grade embutida ou envia PDF/JSON → grafo aparece, ajustado à tela → o app passa a aba para Visualizar.
+1. **Primeira visita**: grafo vazio + menu na aba Importar/Exportar → usuário escolhe grade embutida ou envia PDF/JSON → grafo aparece, ajustado à tela → o app mantém Importar/Exportar e o modo de leitura.
 2. **Visita seguinte**: lê `grade:v1`; se válido, abre direto no grafo.
 3. **Editar**: aba Editar → mover, marcar concluídas, popover, quinas → tudo salvo automaticamente e desfazível.
 4. **Backup/compartilhar**: Exportar JSON; importar o mesmo arquivo em outro dispositivo restaura **tudo** (layout e dados do aluno).
@@ -454,7 +456,7 @@ A maioria dos alunos usa só celular. Mapeamento: **botão esquerdo = toque simp
 - Controles: botões **← Voltar** e **Avançar →**, teclas `ArrowLeft`/`ArrowRight`, **Pular** e `Esc`, e indicador **"n/N"**. No primeiro passo, "Voltar" fica desabilitado; no último, "Avançar" vira **Concluir**. **Concluir, Pular e Esc redirecionam para `index.html`** (caminho relativo).
 - Os passos são **dados** (lista de `{ alvo, texto, antes?(), links? }`), não código espalhado; adicionar um passo = adicionar um item. `antes` pode abrir o menu, trocar de aba e carregar a grade de exemplo. Cada passo deve ser **idempotente**, para "Voltar" restaurar o estado certo.
 - **Não toca no estado do usuário**: persistência em memória (§3.8); nunca lê nem grava `grade:v1`.
-- Começa como a primeira visita (vazio); um passo na aba Importar/Exportar **importa a grade embutida de Matemática** (de `data/matriz-json/`); os passos seguintes explicam o grafo, pan/zoom, ajustar à tela, Visualizar, Editar (arrastar nós, checkbox, popover, quinas, ponto de contato, remover, desfazer) e Optativas. A UI fica **não interativa** durante o tutorial (camada sobre a página; um "recorte"/destaque do alvo é opcional).
+- Começa como a primeira visita (vazio); um passo na aba Importar/Exportar **importa a grade embutida de Matemática** (de `data/matriz-json/`); os passos seguintes explicam o grafo, pan/zoom, ajustar à tela, leitura padrão, Editar (arrastar nós, checkbox, popover, quinas, ponto de contato, remover, desfazer), optativas, histórico fictício e planejamento. A UI fica **não interativa** durante o tutorial (camada sobre a página; um "recorte"/destaque do alvo é opcional).
 - Balões se reposicionam em redimensionamento e quando o menu muda de altura; se o alvo estiver fora da tela, centralizar.
 - A UI principal tem o ícone **`?`** na mini-barra (§5.1), que leva a `tutorial.html`.
 - Lib permitida (ex.: Driver.js por CDN, versão fixa) se atender ao tema e aos controles acima; senão, implementação própria.
@@ -488,8 +490,8 @@ Aba que pesquisa por nome ou código (sem acento, sem diferenciar maiúsculas), 
 ### 9.2 Fase 2 — Semestre
 Seleção das matérias do próximo semestre. Mostra/permite selecionar **apenas disciplinas disponíveis** (`disponiveis`, §3.9: pré-requisitos concluídos e co-requisitos concluídos ou também disponíveis, e carga horária mínima atingida). Disciplina indisponível por carga horária mostra o motivo ("exige 1600 h concluídas; você tem 1230 h"). **Selecionar uma disciplina seleciona junto os seus co-requisitos não concluídos; desselecionar um co-requisito desseleciona quem o exige** (`fechamentoCo`), com **aviso** do que foi adicionado/removido automaticamente. Seleção = `student.cursando = true`. Contador de **horas totais** selecionadas. **Avisos** (não bloqueio) para total < **180 h** ou > **360 h** (valores do autor, "se não me engano"; ficam em constantes, a confirmar no regulamento).
 
-### 9.3 Fase 3 — Previsão
-Roda um algoritmo no grafo (conta quantas matérias cada matéria trava) e monta uma grade. O resultado aparece **no grafo, reorganizando as colunas em semestres**. Não há "aceitar": o aluno pode **arrastar nós entre colunas** para replanejar semestres futuros, com os **mesmos avisos de carga horária mínima/máxima** da aba Semestre. O algoritmo **deve respeitar co-requisitos como restrição de mesmo semestre e `cargaHorariaMinima` como restrição cumulativa** (soma das CH dos semestres anteriores; §3.9). **Algoritmo e eventuais campos novos serão descritos em documento à parte.** Não adicionar nada ao schema por conta disso.
+### 9.3 Fase 3 — Previsão (parte implementada na etapa 15)
+O algoritmo de NF14–NF15 de `15-more-updates.md` ordena por nº de descendentes transitivos de `pre`, exclui concluídas, respeita disponibilidade, co-requisitos e CH mínima cumulativa, e usa seleção gulosa dentro do teto. Repetir a seleção a cada período futuro simulando conclusões apenas após o fechamento do período. Reorganizar usa colunas derivadas, sem mudar `periodo`, e não modifica `student.cursando` nem as conclusões reais. Todos os códigos entram na simulação, inclusive optativas ocultas; não é cálculo de integralização. A aba Semestre segue fora desta etapa.
 
 ---
 
@@ -498,7 +500,7 @@ Roda um algoritmo no grafo (conta quantas matérias cada matéria trava) e monta
 - Abrir sem dados mostra grafo vazio e menu; escolher "Matemática" nas grades embutidas desenha o grafo em colunas por período, com arestas H/V de quinas de 90°, ajustado à tela.
 - Enviar um dos PDFs de `data/matriz-pdf/` produz um JSON do novo schema (com optativas), valida, e abre o grafo.
 - Recarregar a página restaura exatamente o último estado, incluindo posições, quinas, faces e dados do aluno; exportar e reimportar o JSON reproduz o mesmo estado.
-- No modo Editar: mover nós; criar, arrastar e remover quinas (botão direito/toque longo); trocar a face de um ponto de contato; marcar concluída pelo checkbox; editar média/VS/dificuldade/cor com validação no "Salvar"; remover nó (vai para a aba Optativas e volta); `Ctrl+Z`/`Ctrl+Shift+Z` e os botões.
+- No modo Editar: mover nós; criar, arrastar e remover quinas (botão direito/toque longo); trocar a face de um ponto de contato; marcar concluída pelo checkbox; editar média/VS/dificuldade/cor com validação no "Salvar"; remover nó (vai para Optativas em Editar e volta); `Ctrl+Z`/`Ctrl+Shift+Z` e os botões.
 - No modo Visualizar: clicar num nó destaca pré-requisitos (azul) e dependentes (vermelho) e mostra ementa, conteúdo programático e bibliografias (quando existirem).
 - Tudo acima funciona no celular com toque.
 - `tutorial.html` percorre o fluxo com botões e setas do teclado, não altera o `localStorage` do usuário e termina em `index.html`.

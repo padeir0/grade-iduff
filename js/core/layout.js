@@ -398,7 +398,14 @@ function calcular(grade, opcoes, reorganizando, funcao) {
 
   const indice = new Map(nos.map((no, i) => [no.codigo, i]));
   const vizinhos = montarVizinhos(nos, indice);
-  const colunaDe = calcularColunas(nos, indice, grade);
+  // Colunas de previsão são apresentação, não o período curricular.
+  const colunaDe = opcoes.colunasPorCodigo === undefined
+    ? calcularColunas(nos, indice, grade)
+    : nos.map(({ codigo }) => {
+      const c = opcoes.colunasPorCodigo.get(codigo);
+      if (!Number.isSafeInteger(c) || c < 0) throw new RangeError("Coluna planejada inválida.");
+      return c;
+    });
   const ehLivre = new Array(nos.length).fill(false);
   for (const i of livres) ehLivre[i] = true;
   const fixos = [];

@@ -8,6 +8,8 @@ import {
 } from "../core/edicao.js";
 import { criarGestosEdicao } from "./editar-gestos.js";
 import { mostrarEditor } from "./editar-popover.js";
+import { criarPainelPlanejamento } from "./planejamento.js";
+import { criarPainelOptativas } from "./aba-optativas.js";
 import { elemento, botao, erroMensagem } from "./editar-dom.js";
 
 const chaveContato = (r, ponta) => JSON.stringify([r.filho, r.mae, ponta]);
@@ -31,6 +33,9 @@ export function criarAba(app) {
   const { grafo, estado, mensagens } = app;
   const camada = grafo.camadas.ferramentas;
   const painel = elemento("div", "ed-painel");
+  const optativas = criarPainelOptativas(app);
+  const planejamento = criarPainelPlanejamento(app, optativas.adicionarAoCentro);
+  painel.append(optativas.painel, planejamento.painel);
   const btnReorganizar = botao("Reorganizar");
   btnReorganizar.dataset.ui = "btn-reorganizar";
   const btnSnap = botao("Encaixe: ligado");
@@ -44,7 +49,7 @@ export function criarAba(app) {
   linhaDistribuicao.append(btnSnap, btnExpandir, btnContrair);
   const algoritmo = elemento("select", "g-campo");
   algoritmo.dataset.ui = "ed-algoritmo-layout";
-  for (const [valor, nome] of [["simultaneo", "Simultâneo (atual)"], ["incremental", "Incremental por período"]]) {
+  for (const [valor, nome] of [["oficial", "Oficial"], ["preferencias", "De acordo com as preferências do usuário"]]) {
     const option = elemento("option", "", nome);
     option.value = valor;
     algoritmo.append(option);
@@ -367,8 +372,14 @@ export function criarAba(app) {
 
   btnReorganizar.addEventListener("click", async () => {
     const original = estado.grade;
-    if (!ativo || !original || gestos.ocupado || reorganizando) return;
+    if (!ativo || !original || estado.emGesto || gestos.ocupado || reorganizando) return;
     const token = geracao;
+    const plano = algoritmo.value === "preferencias" ? planejamento.obterPlano() : null;
+    if (algoritmo.value === "preferencias" && !plano) {
+      mensagens.discreto("Informe uma carga horária máxima válida em Planejamento.");
+      return;
+    }
+    const modoLayout = algoritmo.value;
     reorganizando = true;
     atualizarBotoes();
     try {
@@ -378,10 +389,11 @@ export function criarAba(app) {
         rotuloSim: "Reorganizar", rotuloNao: "Cancelar",
       });
       if (!sim || !ativo || geracao !== token || estado.grade !== original || gestos.ocupado) return;
-      acao("Reorganizar grade", (g) => {
-        const posicoes = reorganizar(g, { ...medidas, algoritmo: algoritmo.value });
+      estado.aplicar("Reorganizar grade", (g) => {
+        const posicoes = reorganizar(g, { ...medidas, algoritmo: "incremental", ...(modoLayout === "preferencias" ? { colunasPorCodigo: plano.colunas } : {}) });
         aplicarReorganizacao(g, posicoes, { completarArestas });
       });
+      grafo.registrarLayoutPlanejado(plano);
     } catch (erro) { mensagens.discreto(erroMensagem(erro)); }
     finally { reorganizando = false; atualizarBotoes(); }
   });
@@ -394,6 +406,8 @@ export function criarAba(app) {
       geracao++;
       grafo.definirDestaque(null);
       gestos.ativar();
+      optativas.aoAtivar();
+      planejamento.ativar();
       offRenderizar = grafo.aoRenderizar(reconstruir);
       offEstado = estado.aoMudar(({ origem }) => {
         if (origem !== "persistencia") fecharPopover();
@@ -422,6 +436,8 @@ export function criarAba(app) {
       offEstado?.();
       offRenderizar?.();
       gestos.desativar();
+      optativas.aoDesativar();
+      planejamento.desativar();
       fecharPopover();
       selecionado = null;
       contatos = [];

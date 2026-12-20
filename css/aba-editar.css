@@ -4,6 +4,7 @@
   display: grid;
   align-content: start;
   justify-items: start;
+  min-width: 0;
   gap: 8px;
 }
 .ed-painel p { margin: 0; }
@@ -147,3 +148,13 @@
   pointer-events: none;
   z-index: 4;
 }
+
+.ed-planejamento { width: 100%; min-width: 0; display: grid; gap: 8px; padding: 8px 0; border-top: 1px solid var(--g-borda-escura); border-bottom: 1px solid var(--g-borda-escura); }
+.ed-planejamento h2, .ed-planejamento h3, .ed-planejamento h4 { margin: 0; font-size: 1em; }
+.ed-planejamento .ed-campo { max-width: 360px; }
+.ed-planejamento-detalhes summary { cursor: pointer; min-height: 32px; }
+.ed-overrides { display: grid; gap: 4px; }
+.ed-override { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.ed-override .ed-campo { max-width: 130px; }
+.ed-lista-planejamento { max-height: min(260px, 35vh); overflow: auto; padding-left: 24px; margin: 6px 0; }
+.ed-lista-planejamento li { margin: 4px 0; overflow-wrap: anywhere; }

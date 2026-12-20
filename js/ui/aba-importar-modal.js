@@ -43,7 +43,7 @@ export function escolherTipoArquivo({ nome, tamanho, sugerido = null, tipos }) {
     el("div", { class: "aba-importar-modal__corpo" },
       el("p", { class: "aba-importar-modal__arquivo" }, `${nome || "Arquivo"}${tamanho != null ? ` (${formatarTamanho(tamanho)})` : ""}`),
       el("div", { class: "aba-importar-modal__opcoes", role: "radiogroup" }, opcoes),
-      el("p", { class: "aba-importar__nota" }, "Histórico escolar e ementas avulsas (.xls) ainda não são importados nesta fase."),
+      el("p", { class: "aba-importar__nota" }, "Escolha Histórico escolar para atualizar as notas e conclusões sem substituir a grade."),
       el("div", { class: "aba-importar-modal__botoes" }, botaoCancelar, botaoOk)));
 
     const fundo = el("div", { class: "aba-importar-modal__fundo" }, janela);

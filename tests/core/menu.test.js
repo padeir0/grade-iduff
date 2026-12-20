@@ -84,7 +84,7 @@ test("atalhos ignoram edição nativa, respeitam Ctrl/Cmd e Shift",()=>{
   assert.equal(atalhoDeHistorico({key:"z"}),null);
 });
 test("início e botões de histórico",()=>{
-  assert.deepEqual(decidirInicio({situacao:"aberta"}),{aberto:false,aba:"visualizar",ajustar:true});
+  assert.deepEqual(decidirInicio({situacao:"aberta"}),{aberto:false,aba:"importar",ajustar:true});
   assert.equal(decidirInicio({situacao:"invalida"}).aba,"importar");
   assert.equal(estadoBotoesHistorico({podeDesfazer:true,emGesto:true}).desfazer.habilitado,false);
   assert.equal(estadoBotoesHistorico({podeRefazer:true,rotuloRefazer:"X"}).refazer.dica,"Refazer: X");

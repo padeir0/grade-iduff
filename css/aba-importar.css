@@ -80,29 +80,31 @@
   font-weight: bold;
 }
 
-/* Catálogo em árvore, rolável mesmo com muitas grades. */
+/* Barra de menus clássica, com dropdown flutuante no viewport. */
 .aba-importar__grades {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  max-height: min(220px, 32vh);
-  overflow: auto;
-  overscroll-behavior: contain;
+  display: flex; flex-wrap: wrap; gap: 2px;
+  padding: 2px; border-bottom: 1px solid var(--g-borda-escura, #808080);
 }
-.aba-importar__campus { box-sizing: border-box; min-height: 44px; padding: 10px 8px; cursor: pointer; font-weight: bold; }
-.aba-importar__cursos { list-style: none; padding: 0 0 0 12px; margin: 0; display: grid; gap: 3px; border-left: 1px dotted var(--g-borda-escura, #808080); }
+.aba-importar__campus {
+  border: 1px solid transparent; background: transparent;
+  color: var(--g-texto, #000); font: inherit; min-height: 36px;
+  padding: 4px 10px; cursor: pointer;
+}
+.aba-importar__campus[aria-expanded="true"] { border-color: #808080 #fff #fff #808080; background: #c8c8c8; }
+.aba-importar__campus:disabled { opacity: .55; cursor: default; }
+.aba-importar__cursos {
+  position: fixed; z-index: 120; list-style: none;
+  margin: 0; padding: 3px; overflow: auto; overscroll-behavior: contain;
+  box-sizing: border-box; background: var(--g-janela,#c0c0c0);
+  box-shadow: 2px 2px 0 #444;
+}
 .aba-importar__grade {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 4px 12px;
-  width: 100%;
-  text-align: left;
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline;
+  gap: 4px 12px; width: 100%; text-align: left;
+  background: transparent; border: 0; box-shadow: none; min-height:44px;
 }
+.aba-importar__grade:is(:hover,:focus-visible) { background: #000080; color: white; outline:none; }
+@media (pointer:coarse) { .aba-importar__campus { min-height:44px; } }
 
 .aba-importar__codigo {
   font-size: 0.85em;

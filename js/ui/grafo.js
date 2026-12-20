@@ -121,6 +121,13 @@ export function criarGrafo({
   let margemInferior = 0;
   let modo = null;
   let destaque = null;
+  let recomendadas = new Set();
+  const planosAplicados = new Map();
+  let rotulos = [];
+  let chaveRotulos = null;
+  const chaveLayout = grade => grade && JSON.stringify([grade.grade, ...Object.entries(grade.disciplinas)
+    .filter(([,d]) => d.view?.noGrafo && Number.isFinite(d.view.x) && Number.isFinite(d.view.y))
+    .sort(([a],[b]) => a<b?-1:a>b?1:0).map(([c,d])=>[c,d.view.x,d.view.y])]);
   let rotas = new Map();
   let pendente = null; // id do quadro agendado
   let desenhando = false;
@@ -231,6 +238,11 @@ export function criarGrafo({
         entrada.posicao = posicao;
       }
     }
+    for (const [codigo, entrada] of nos) {
+      const el = entrada.partes.raiz;
+      if (recomendadas.has(codigo)) el.classList.add("no--recomendada");
+      else el.classList.remove("no--recomendada");
+    }
     assinaturasNos = assinaturas;
     return modelos;
   }
@@ -279,10 +291,31 @@ export function criarGrafo({
     assinaturasArestas = assinaturas;
   }
 
+  function atualizarRotulos(grade) {
+    const chave = planosAplicados.size ? chaveLayout(grade) : null;
+    const plano = planosAplicados.get(chave);
+    const novaChave = plano ? chave : null;
+    if (novaChave === chaveRotulos) return;
+    chaveRotulos = novaChave;
+    for (const el of rotulos) camadaNos.removeChild(el);
+    rotulos = [];
+    if (!plano) return;
+    for (const { x, y, texto } of plano) {
+      const el = documento.createElement("div");
+      el.className = "grafo__rotulo-coluna";
+      el.textContent = texto;
+      el.style.left = `${x}px`;
+      el.style.top = `${y-LADO_NO/2-6}px`;
+      camadaNos.appendChild(el);
+      rotulos.push(el);
+    }
+  }
+
   function desenharAgora() {
     const grade = estado.grade ?? null;
     const modelos = desenharNos(grade);
     desenharArestas(grade, modelos);
+    atualizarRotulos(grade);
     // Nós e arestas novos nascem sem classes de destaque; reaplicar é barato
     // (só troca o que de fato mudou) e só roda com destaque ativo.
     if (destaque) aplicarDestaque();
@@ -323,6 +356,7 @@ export function criarGrafo({
   const cancelarAssinatura = estado.aoMudar((evento) => {
     // Falha de gravação não muda nada do que se vê.
     if (evento.origem === "persistencia") return;
+    if (evento.origem === "abrir" || evento.origem === "limpar") planosAplicados.clear();
     agendarRedesenho();
   });
 
@@ -505,6 +539,40 @@ export function criarGrafo({
 
     retanguloDoNo(codigo) {
       return grafo.elementoDoNo(codigo)?.getBoundingClientRect() ?? null;
+    },
+
+    // Rótulos de apresentação só para o layout EXATAMENTE aplicado. Nada vai
+    // ao JSON. O cache também permite desfazer/refazer sem rótulos obsoletos.
+    registrarLayoutPlanejado(plano) {
+      const grade = estado.grade, chave = chaveLayout(grade);
+      if (!chave) return;
+      if (plano) {
+        const grupos = new Map(), pendentes = new Set(plano.naoPlanejadas);
+        for (const [codigo,d] of Object.entries(grade.disciplinas)) {
+          if (!d.view?.noGrafo) continue;
+          const c = plano.colunas.get(codigo);
+          const texto = c===0?"Concluídas":pendentes.has(codigo)?"Sem previsão":`Período futuro ${c}`;
+          const anterior = grupos.get(c);
+          grupos.set(c,{x:d.view.x,y:Math.min(anterior?.y??Infinity,d.view.y),texto});
+        }
+        planosAplicados.set(chave,[...grupos.values()]);
+      } else planosAplicados.delete(chave);
+      while (planosAplicados.size>100) planosAplicados.delete(planosAplicados.keys().next().value);
+      // Mesmo se o layout mudou apenas o significado dos rótulos.
+      if (chaveRotulos===chave) {
+        for(const el of rotulos) camadaNos.removeChild(el);
+        rotulos=[]; chaveRotulos=null;
+      }
+      sincronizar(); atualizarRotulos(grade);
+    },
+
+    definirRecomendadas(codigos) {
+      recomendadas = new Set(codigos ?? []);
+      sincronizar();
+      for (const [codigo, entrada] of nos) {
+        if (recomendadas.has(codigo)) entrada.partes.raiz.classList.add("no--recomendada");
+        else entrada.partes.raiz.classList.remove("no--recomendada");
+      }
     },
 
     definirDestaque(d) {

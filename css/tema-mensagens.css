@@ -138,3 +138,5 @@
 .g-popover--painel { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
 
 @media (pointer: coarse), (max-width: 599px) { .g-popover__fechar { width: 44px; min-height: 44px; } }
+
+.g-caixa-mensagem__texto p { white-space: pre-line; }

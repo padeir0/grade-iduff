@@ -74,7 +74,9 @@ export function criarLegenda({ raiz, menu, pilhaEsc, documento = document }) {
   itemCo.append(amostraDeLinha(true), el("span", "", "Co-requisito: cursar junto."));
   const itemOculto = el("li", "g-legenda__item");
   itemOculto.append(el("strong", "", "!"), el("span", "", "Existe pré-requisito direto ou transitivo fora do grafo."));
-  linhas.append(itemPre, itemCo, itemOculto);
+  const itemRecomendada = el("li", "g-legenda__item");
+  itemRecomendada.append(el("strong", "", "◆"),el("span","","Disciplina recomendada para o próximo período (planejamento)."));
+  linhas.append(itemPre, itemCo, itemOculto, itemRecomendada);
   for(const {variavel,padrao,texto} of DESTAQUES){
     const li=el("li","g-legenda__item");
     const amostra=el("span","g-legenda__cor");

@@ -1,6 +1,6 @@
 // Regras e mensagens compartilhadas pela UI e pelo pipeline, sem DOM ou rede.
 export const LIMITE_BYTES=5*1024*1024;
-export const TIPOS_ARQUIVO=Object.freeze([{id:"pdf",rotulo:"Matriz Curricular do IdUFF (.pdf)"},{id:"json",rotulo:"Grade exportada (.json)"}]);
+export const TIPOS_ARQUIVO=Object.freeze([{id:"pdf",rotulo:"Matriz Curricular do IdUFF (.pdf)"},{id:"json",rotulo:"Grade exportada (.json)"},{id:"historico",rotulo:"Histórico escolar do IdUFF (.pdf)"}]);
 export const CONFIRMACAO_LIMPAR_TUDO={titulo:"Limpar tudo",texto:"Apagar a grade e todos os dados salvos neste navegador? Esta ação não pode ser desfeita.",rotuloSim:"Limpar tudo",rotuloNao:"Cancelar"};
 export const CONFIRMACAO_SUBSTITUIR={titulo:"Substituir a grade",texto:"A grade atual e seu histórico serão substituídos. Deseja continuar?",rotuloSim:"Substituir",rotuloNao:"Cancelar"};
 export { CAMPOS as CAMPOS_EMENTA } from "./ementas.js";

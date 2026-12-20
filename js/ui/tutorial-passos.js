@@ -1,3 +1,4 @@
+import { proporHistorico } from "../core/historico-escolar.js";
 import { ancestrais, descendentes, coDe, coPor } from "../core/graph.js";
 import {
   calcularRotas, chaveAresta, definirFace, inserirQuina, moverQuina, LADO_NO, STUB,
@@ -107,7 +108,7 @@ export function criarPassos() {
     }
   }
 
-  async function preparar(app, { vazia = false, aba = "visualizar", aberto = false,
+  async function preparar(app, { vazia = false, aba = "importar", aberto = false,
     foco = false, destaque = false, fase = 0, mostrarCarga = false, popover = false } = {}) {
     if (app.modo !== "tutorial") return {};
     let aviso = "";
@@ -121,6 +122,7 @@ export function criarPassos() {
     }
 
     await app.menu.selecionarAba(aba);
+    await app.revelarGradeEmbutida(null);
     if (aberto) app.menu.abrir();
     else app.menu.recolher();
 
@@ -166,7 +168,7 @@ export function criarPassos() {
 
   const passos = [
     { alvo: ancora("menu-alca"), texto: "A alça abre ou recolhe o menu. Redimensione-o com o botão direito ou segurando e arrastando.", antes: vazio },
-    { alvo: ancora("grades-embutidas"), texto: "Abra a pasta do campus e escolha uma grade embutida para começar. Vamos carregar Matemática como exemplo.", antes: vazio },
+    { alvo: ancora("grades-embutidas"), texto: "Abra o menu do campus e escolha uma grade embutida para começar. Vamos carregar Matemática como exemplo.", antes: vazio },
     { alvo: ancora("grade-embutida"), texto: "A grade de exemplo só vive nesta sessão. Seus dados pessoais não são alterados.", antes: async (app) => {
       const info = await preparar(app, { aba: "importar", aberto: true, mostrarCarga: true });
       await app.revelarGradeEmbutida(info.arquivo ?? "matematica.json");
@@ -176,24 +178,34 @@ export function criarPassos() {
       { texto: "Consultar matrizes curriculares (PDF)", url: "https://app.uff.br/iduff/consultaMatrizCurricular.uff" },
       { texto: "Obter relatório de ementas (XLS)", url: "https://app.uff.br/graduacao/quadrodehorarios/relatorios" },
     ], antes: importar },
+    { alvo: ancora("importar-historico"), texto: "Após abrir a matriz correta, importe seu histórico escolar PDF para preencher notas e conclusões. Nesta demonstração foi aplicada uma nota fictícia; nenhuma informação pessoal é usada.", antes: async app => {
+      const info=await importar(app);
+      if(app.estado.grade&&exemplo?.codigo){
+        const codigo=exemplo.codigo, d=app.estado.grade.disciplinas[codigo];
+        const proposta=proporHistorico(app.estado.grade,{curriculo:app.estado.grade.grade,avisos:[],linhas:[{codigo,nota:"8.0",vs:"",periodo:1,cargaHoraria:d.cargaHoraria}]});
+        if(proposta.mudancas.size)app.estado.aplicar("Histórico fictício",g=>{for(const [c,student] of proposta.mudancas)g.disciplinas[c].student=student;});
+      }
+      return info;
+    } },
     { alvo: ancora("exportar-json"), texto: "Exporte o JSON para guardar uma cópia da grade, posições e notas.", antes: importar },
     { alvo: ancora("grafo"), texto: "Cada coluna é um período. Linhas contínuas são pré-requisitos; tracejadas são co-requisitos.", antes: visualizar },
     { alvo: ancora("grafo"), texto: "Arraste o fundo para mover a vista. Use a roda do mouse ou uma pinça para ampliar e reduzir.", antes: (app) => preparar(app, { foco: true }) },
     { alvo: ancora("btn-ajustar"), texto: "Ajustar à tela enquadra toda a grade novamente.", antes: visualizar },
-    { alvo: ancora("aba-visualizar"), texto: "Use Visualizar para explorar as disciplinas sem editar a grade.", antes: (app) => preparar(app, { aberto: true }) },
+    { alvo: ancora("aba-importar"), texto: "Fora de Editar, inclusive em Importar/Exportar, explore as disciplinas sem modificar a grade.", antes: (app) => preparar(app, { aberto: true }) },
     { alvo: ancora("no"), texto: "Ao selecionar um nó, azul indica pré-requisitos, vermelho dependentes e âmbar co-requisitos.", antes: (app) => preparar(app, { destaque: true, foco: true }) },
     { alvo: ancora("popover-leitura"), texto: "Clique ou toque em uma disciplina para ler ementa, conteúdo, guia de estudos quando disponível, bibliografia e requisitos.", antes: (app) => preparar(app, { destaque: true, foco: true, popover: true }) },
     { alvo: ancora("aba-editar"), texto: "Na aba Editar, você pode modificar a organização do grafo e acompanhar seu progresso.", antes: (app) => preparar(app, { aba: "editar", aberto: true }) },
     { alvo: ancora("no"), texto: "Arraste um nó para mudar sua posição. Com Encaixe ligado, a coluna muda, mas o período oficial não. As arestas acompanham o nó.", antes: editar(1) },
     { alvo: ancora("btn-snap"), texto: "Desligue Encaixe para mover disciplinas livremente. Expandir e Contrair mudam as distâncias no grafo, sem alterar o tamanho dos nós.", antes: (app) => preparar(app, { aba: "editar", aberto: true }) },
-    { alvo: ancora("ed-algoritmo-layout"), texto: "Reorganizar permite escolher o layout simultâneo ou o incremental, que fixa cada coluna antes de calcular a próxima.", antes: (app) => preparar(app, { aba: "editar", aberto: true }) },
+    { alvo: ancora("planejamento-limite"), texto: "Informe o máximo de horas por período. A recomendação prioriza disciplinas que desbloqueiam mais pré-requisitos transitivamente e respeita o limite e a disponibilidade.", antes: (app) => preparar(app, { aba: "editar", aberto: true }) },
+    { alvo: ancora("ed-algoritmo-layout"), texto: "Reorganizar oferece Oficial (períodos da matriz) ou De acordo com as preferências do usuário (previsão com os limites de Planejamento).", antes: (app) => preparar(app, { aba: "editar", aberto: true }) },
     { alvo: ancora("ed-concluida"), texto: "A caixa de seleção marca a disciplina como concluída, sem mudar a nota.", antes: editar(2) },
     { alvo: ancora("popover-edicao"), texto: "Toque no nó sem arrastar para editar notas, dificuldade e cor. Salve para aplicar as mudanças.", antes: (app) => preparar(app, { aba: "editar", fase: 2, foco: true, popover: true }) },
     { alvo: ancora("ed-quina"), texto: "Clique na aresta para criar uma quina e arraste-a para ajustar o caminho. Botão direito ou toque longo remove a quina.", antes: editar(3) },
     { alvo: ancora("ed-contato"), texto: "Arraste o ponto de contato para outra face do quadrado. Veja a mudança na entrada da aresta.", antes: editar(4) },
     { alvo: ancora("grafo"), texto: "Remover do grafo oculta o nó e suas arestas, mas preserva a disciplina e os requisitos.", antes: editar(5) },
     { alvo: ancora("btn-desfazer"), texto: "Desfazer recupera a disciplina removida. Refazer repete a última ação desfeita.", antes: editar(6) },
-    { alvo: ancora("lista-optativas"), texto: "Em Optativas estão as disciplinas fora do grafo. Pesquise por nome ou código. Arraste uma delas ou use Adicionar ao grafo.", antes: (app) => preparar(app, { aba: "optativas", aberto: true, fase: 6 }) },
+    { alvo: ancora("lista-optativas"), texto: "No topo de Editar estão as Optativas e as outras disciplinas fora do grafo. Pesquise por nome ou código. Arraste uma delas ou use Adicionar ao grafo.", antes: (app) => preparar(app, { aba: "editar", aberto: true, fase: 6 }) },
   ];
 
   return {
