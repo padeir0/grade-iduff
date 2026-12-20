@@ -1,10 +1,11 @@
+import { caixa, atravessa } from "../../js/core/rota-entorno.js";
+import { medirDesenho } from "../../js/core/metricas-desenho.js";
 // Grupo 5 da spec (§8): js/core/rota.js, com grades montadas à mão.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   LADO_NO, STUB, PASSO_CONTATO, ESPESSURA_ARESTA,
-  chaveAresta, facesIniciais, rotear, calcularRotas, encaixarFace, completarArestas,
-  materializarQuinas, inserirQuina, moverQuina, removerQuina, definirFace,
+  chaveAresta, facesIniciais, calcularRotas, completarArestas,
 } from "../../js/core/rota.js";
 
 // ---------- apoio ----------
@@ -90,229 +91,73 @@ test("facesIniciais: lateral a partir de 160 entre centros; antes disso, mesma c
   assert.equal(f(0, 0), "SN");
 });
 
-test("encaixarFace: face mais próxima; na diagonal vence E/W", () => {
-  const c = { x: 10, y: 10 };
-  const f = (x, y) => encaixarFace(c, { x, y });
-  assert.deepEqual([f(10, -90), f(90, 12), f(12, 90), f(-90, 12)], ["N", "E", "S", "W"]);
-  assert.deepEqual([f(20, 20), f(0, 0), f(10, 10)], ["E", "W", "E"]);
-});
-
-// ---------- rotear ----------
-
-test("rota padrão é meio-vertical-meio nas quatro direções, com null ou []", () => {
-  const O = { x: 0, y: 0 };
-  for (const vazio of [null, []]) {
-    assert.deepEqual(rotear(O, "E", vazio, { x: 100, y: 60 }, "W"), [[0, 0], [50, 0], [50, 60], [100, 60]]);
-    assert.deepEqual(rotear(O, "W", vazio, { x: -100, y: 60 }, "E"), [[0, 0], [-50, 0], [-50, 60], [-100, 60]]);
-    assert.deepEqual(rotear(O, "S", vazio, { x: 60, y: 100 }, "N"), [[0, 0], [0, 50], [60, 50], [60, 100]]);
-    assert.deepEqual(rotear(O, "N", vazio, { x: 60, y: -100 }, "S"), [[0, 0], [0, -50], [60, -50], [60, -100]]);
-  }
-  assert.deepEqual(rotear(O, "E", null, { x: 100, y: 0 }, "W"), [[0, 0], [100, 0]]);
-});
-
-test("faces não opostas usam o conector em L; face inválida lança TypeError", () => {
-  assert.deepEqual(rotear({ x: 0, y: 0 }, "E", [], { x: 100, y: 100 }, "N"), [[0, 0], [100, 0], [100, 100]]);
-  assert.throws(() => rotear({ x: 0, y: 0 }, "X", null, { x: 1, y: 1 }, "N"), TypeError);
-});
-
-test("propriedade: I1–I3 e waypoints em ordem, com quaisquer faces e posições", () => {
-  const r = prng(1);
-  for (let caso = 0; caso < 3000; caso++) {
-    const A = { x: coord(r), y: coord(r) };
-    const B = r() < 0.05 ? { ...A } : { x: coord(r), y: coord(r) };
-    const [faceA, faceB] = [escolher(r, FACES), escolher(r, FACES)];
-    const waypoints = [];
-    for (let n = Math.floor(r() * 5); n > 0; n--) {
-      const especiais = [[A.x, A.y], [B.x, B.y], waypoints.at(-1) ?? [A.x, B.y]];
-      waypoints.push(r() < 0.2 ? [...escolher(r, especiais)] : [coord(r), coord(r)]);
-    }
-    conferir(rotear(A, faceA, waypoints, B, faceB), A, faceA, B, faceB, waypoints);
-  }
-});
-
-// ---------- calcularRotas ----------
-
-test("calcularRotas: formato da Rota, sem mutar a grade", () => {
-  const g = congelar(par());
-  const r = rota(g);
-  assert.deepEqual(r, {
-    chave: "B:A", filho: "B", mae: "A", tipo: "pre",
-    pontos: [[64, 0], [200, 0], [200, 100], [336, 100]],
-    contatoMae: { x: 64, y: 0, face: "E" },
-    contatoFilho: { x: 336, y: 100, face: "W" },
-    quinas: null, automatica: true, mutua: false,
-  });
-});
-
-test("calcularRotas: só com as duas pontas no grafo e com posição", () => {
-  const g = grade({
-    A: no(0, 0),
-    B: no(400, 0, { view: { noGrafo: false } }),
-    C: { pre: [], co: [], view: { noGrafo: true, arestas: {} } },
-    D: no(400, 300, { pre: ["A", "B", "C", "Z"] }),
-  });
-  assert.deepEqual([...calcularRotas(g).keys()], ["D:A"]);
-});
-
-test("acúmulo: n arestas geram n pontos distintos e simétricos, na ordem da outra ponta", () => {
-  for (let n = 1; n <= 5; n++) {
-    const disciplinas = { A: no(0, 0) };
-    for (let i = 0; i < n; i++) disciplinas[`F${i}`] = no(400, -200 * i, { pre: ["A"] });
-    const rotas = calcularRotas(grade(disciplinas));
-    const ys = [...Array(n).keys()].map((i) => rotas.get(`F${i}:A`).contatoMae.y);
-    // F0 é o mais baixo, então recebe o maior deslocamento.
-    assert.deepEqual(ys, [...Array(n).keys()].map((i) => ((n - 1) / 2 - i) * PASSO_CONTATO));
-  }
-});
-
-test("acúmulo: entradas e saídas da mesma face contam juntas; empate pelo código", () => {
-  const g = grade({
-    A: no(400, 0),
-    M: no(0, 0, { view: { arestas: {} } }),
-    X: no(400, 0, { pre: ["M"] }),
-    Y: no(400, 0, { pre: ["M"] }),
-  });
-  g.disciplinas.M.pre = ["A"];
-  g.disciplinas.M.view.arestas.A = { saida: "W", entrada: "E", quinas: null };
-  const r = calcularRotas(g);
-  const ys = [r.get("M:A").contatoFilho.y, r.get("X:M").contatoMae.y, r.get("Y:M").contatoMae.y];
-  assert.deepEqual(ys, [-PASSO_CONTATO, 0, PASSO_CONTATO]);
-});
-
-test("co mútuo gera uma só rota, pela entrada do menor código", () => {
-  const g = grade({
-    A: no(0, 0, { co: ["B"], view: { arestas: { B: { saida: "N", entrada: "N", quinas: null } } } }),
-    B: no(0, 300, { co: ["A"] }),
-  });
-  const r = [...calcularRotas(g).values()];
-  assert.equal(r.length, 1);
-  assert.deepEqual([r[0].chave, r[0].tipo, r[0].mutua], ["A:B", "co", true]);
-  assert.equal(r[0].contatoFilho.face, "N");
-  assert.throws(() => definirFace(g, "B", "A", "saida", "E"), { name: "TypeError", message: /co mútuo/ });
-});
-
-// ---------- operações ----------
-
-test("completarArestas: cria o que falta, é idempotente e refazer sobrescreve", () => {
-  const manual = { saida: "N", entrada: "N", quinas: [[1, 2]] };
-  const g = grade({
-    A: no(0, 0),
-    B: no(400, 0, { pre: ["A"], view: { arestas: { A: manual } } }),
-    C: no(0, 400, { co: ["A"] }),
-  });
-  completarArestas(g);
-  assert.deepEqual(g.disciplinas.B.view.arestas.A, manual);
-  assert.deepEqual(g.disciplinas.C.view.arestas.A, { saida: "S", entrada: "N", quinas: null });
-  const antes = structuredClone(g);
-  completarArestas(g);
-  assert.deepEqual(g, antes);
-  completarArestas(g, { refazer: true });
-  assert.deepEqual(g.disciplinas.B.view.arestas.A, { saida: "E", entrada: "W", quinas: null });
-});
-
-test("materializar e inserir quina: ordem ao longo da rota, desenho igual", () => {
-  const g = par();
-  const desenho = rota(g).pontos;
-  materializarQuinas(g, "B", "A");
-  assert.deepEqual(rota(g).quinas, [[200, 0], [200, 100]]);
-  assert.deepEqual(rota(g).pontos, desenho);
-  assert.equal(inserirQuina(g, "B", "A", { x: 205, y: 50 }), 1);
-  assert.equal(inserirQuina(g, "B", "A", { x: 120, y: -7 }), 0);
-  assert.equal(inserirQuina(g, "B", "A", { x: 300, y: 90 }), 4);
-  assert.deepEqual(rota(g).quinas, [[120, 0], [200, 0], [200, 50], [200, 100], [300, 100]]);
-  assert.deepEqual(rota(g).pontos, desenho);
-  assert.equal(rota(g).automatica, false);
-});
-
-test("inserir quina depois de outra, num trecho simples, acrescenta só ela", () => {
-  const g = par();
-  g.disciplinas.B.view.arestas.A = { saida: "E", entrada: "W", quinas: [[200, -80]] };
-  const desenho = rota(g).pontos;
-  assert.equal(inserirQuina(g, "B", "A", { x: 260, y: -75 }), 1);
-  assert.deepEqual(rota(g).quinas, [[200, -80], [260, -80]]);
-  assert.deepEqual(rota(g).pontos, desenho);
-});
-
-test("inserir quina: clique no stub é limitado; no empate vale o trecho junto à mãe", () => {
-  const reta = par(400, 0);
-  inserirQuina(reta, "B", "A", { x: 66, y: 0 });
-  assert.deepEqual(rota(reta).quinas, [[64 + STUB, 0]]);
-  inserirQuina(reta, "B", "A", { x: 900, y: 0 });
-  assert.deepEqual(rota(reta).quinas, [[80, 0], [336 - STUB, 0]]);
-  const g = par();
-  assert.equal(inserirQuina(g, "B", "A", { x: 190, y: 10 }), 0); // a 10 dos dois trechos
-  assert.deepEqual(rota(g).quinas, [[190, 0], [200, 0], [200, 100]]);
-});
-
-test("mover e remover quina; remover a última deixa [] com o desenho padrão", () => {
-  const g = par();
-  const desenho = rota(g).pontos;
-  inserirQuina(g, "B", "A", { x: 200, y: 50 });
-  moverQuina(g, "B", "A", 1, { x: -50, y: 500 });
-  assert.deepEqual(rota(g).quinas[1], [-50, 500]);
-  conferirGrade(g);
-  while (rota(g).quinas.length) removerQuina(g, "B", "A", 0);
-  assert.deepEqual(rota(g).quinas, []);
-  assert.equal(rota(g).automatica, false);
-  assert.deepEqual(rota(g).pontos, desenho);
-  assert.throws(() => removerQuina(g, "B", "A", 0), RangeError);
-});
-
-test("mover um nó depois de materializar não dá volta na rota", () => {
-  const g = par();
-  materializarQuinas(g, "B", "A");
-  g.disciplinas.A.view.y = 1; // afasta a mãe da quina: antes virava um laço
-  assert.deepEqual(rota(g).pontos, [[64, 1], [80, 1], [80, 0], [200, 0], [200, 100], [336, 100]]);
-});
-
-test("definirFace cria a entrada se faltar e troca só uma ponta", () => {
-  const g = par();
-  definirFace(g, "B", "A", "entrada", "N");
-  assert.deepEqual(g.disciplinas.B.view.arestas.A, { saida: "E", entrada: "N", quinas: null });
-  assert.equal(rota(g).contatoFilho.face, "N");
-  assert.throws(() => definirFace(g, "B", "A", "meio", "N"), TypeError);
-  assert.throws(() => definirFace(g, "B", "A", "saida", "X"), TypeError);
-});
-
-test("as operações lançam TypeError se não há o requisito", () => {
-  const g = par();
-  const p = { x: 0, y: 0 };
-  for (const op of [
-    () => materializarQuinas(g, "A", "B"),
-    () => inserirQuina(g, "A", "B", p),
-    () => moverQuina(g, "A", "B", 0, p),
-    () => removerQuina(g, "A", "B", 0),
-    () => definirFace(g, "A", "B", "saida", "E"),
-  ]) assert.throws(op, TypeError);
-});
-
-test("propriedade: edições em grades aleatórias mantêm I1–I3; inserir não muda o desenho", () => {
-  const r = prng(2);
-  for (let caso = 0; caso < 300; caso++) {
-    const ponto = () => ({ x: coord(r), y: coord(r) });
-    const g = grade({ A: no(0, 0), B: no(coord(r), coord(r), { pre: ["A"] }) });
-    definirFace(g, "B", "A", "saida", escolher(r, FACES));
-    definirFace(g, "B", "A", "entrada", escolher(r, FACES));
-    for (let passo = 0; passo < 8; passo++) {
-      const n = rota(g).quinas?.length ?? 0;
-      const acao = r();
-      if (acao < 0.5) {
-        const antes = rota(g).pontos;
-        const perto = escolher(r, antes);
-        const clique = r() < 0.5 ? ponto() : { x: perto[0] + r() * 20 - 10, y: perto[1] + r() * 20 - 10 };
-        const i = inserirQuina(g, "B", "A", clique);
-        assert.deepEqual(rota(g).pontos, antes, `caso ${caso}, passo ${passo}`);
-        assert.ok(i >= 0 && i < rota(g).quinas.length);
-      } else if (acao < 0.7 && n) {
-        moverQuina(g, "B", "A", Math.floor(r() * n), ponto());
-      } else if (acao < 0.8 && n) {
-        removerQuina(g, "B", "A", Math.floor(r() * n));
-      } else if (acao < 0.9) {
-        definirFace(g, "B", "A", escolher(r, ["saida", "entrada"]), escolher(r, FACES));
-      } else {
-        Object.assign(g.disciplinas.B.view, ponto()); // arrasta o nó
-      }
-      conferirGrade(g);
+// A geometria real deve satisfazer I1–I5 inclusive quando uma disciplina que
+// não participa da relação é arrastada para o caminho.
+function verificar(g,rs=calcularRotas(g)){
+  for(const r of rs.values()){
+    conferir(r.pontos,r.contatoMae,r.contatoMae.face,r.contatoFilho,r.contatoFilho.face);
+    for(const [c,d] of Object.entries(g.disciplinas)){
+      if(!d.view.noGrafo)continue;
+      const box=caixa(c,d.view.x,d.view.y,LADO_NO/2);
+      for(let i=1;i<r.pontos.length;i++)assert.ok(!atravessa(r.pontos[i-1],r.pontos[i],box),JSON.stringify({r,c,box}));
     }
   }
+  return rs;
+}
+test("contorno de obstáculo não incidente, inclusive arrasto e dois obstáculos",()=>{
+  const g=par(600,0);
+  const antes=rota(g).pontos;
+  g.disciplinas.C=no(300,0);
+  assert.notDeepEqual(rota(g).pontos,antes);verificar(g);
+  g.disciplinas.D=no(300,-140);verificar(g);
+  assert.ok(rota(g));delete g.disciplinas.C;delete g.disciplinas.D;
+  assert.deepEqual(rota(g).pontos,antes);
+});
+test("co mútuo único, ocultas, metadados antigos ignorados",()=>{
+  const g=grade({A:no(0,0,{co:["B"]}),B:no(300,0,{co:["A"]}),C:no(600,0,{pre:["A"],view:{noGrafo:false}})});
+  const r=verificar(g);assert.equal(r.size,1);assert.equal([...r.values()][0].mutua,true);
+  g.disciplinas.A.view.arestas.B={saida:"N",entrada:"N",quinas:[[1e8,-1e8]]};
+  assert.deepEqual(calcularRotas(g),r);
+  completarArestas(g);assert.equal(g.disciplinas.A.view.arestas.B.quinas,null);
+});
+test("sobreposição impossível não fabrica rota",()=>{
+  const g=par(0,0);const r=verificar(g);assert.equal(r.size,0);assert.ok(r.indisponiveis.has("B:A"));
+});
+test("margem estreita, retorno, stubs bloqueados e coordenadas negativas",()=>{
+  for(const [x,y] of [[-300.1,-100.3],[0,250.4],[170,0],[132,0]]){
+    const g=par(x,y);assert.ok(verificar(g).size);
+    g.disciplinas.C=no(120,-100);verificar(g);
+  }
+});
+test("2000 geometrias determinísticas, ortogonalidade, stubs e I5",()=>{
+  const r=prng(818);for(let i=0;i<2000;i++){
+    const g=par(coord(r),coord(r));
+    g.disciplinas.C=no(coord(r),coord(r));
+    if(i%2)g.disciplinas.D=no(coord(r),coord(r));
+    const antes=structuredClone(g),rs=verificar(g);
+    assert.deepEqual(g,antes);if(i%20===0)assert.deepEqual(calcularRotas(g),rs);
+    assert.equal(rs.size+rs.indisponiveis.size,1);
+  }
+});
+test("métrica distingue cruzamento, coincidência, quina e colisão",()=>{
+  const contato=(x,y)=>({x,y});
+  const r=(pontos)=>({pontos,contatoMae:contato(...pontos[0]),contatoFilho:contato(...pontos.at(-1))});
+  const rotas=new Map([["a",r([[0,0],[100,0]])],["b",r([[50,-30],[50,30]])],["c",r([[0,0],[20,0]])]]);
+  const m=medirDesenho(grade({}),rotas);
+  assert.equal(m.cruzamentos,1);assert.equal(m.coincidencia,20);assert.equal(m.comprimento,180);
+});
+
+test("fase rápida nunca reutiliza rota bloqueada por nó não incidente",()=>{
+  const g=par(600,0),antes=calcularRotas(g);
+  g.disciplinas.C=no(300,0);
+  const r=verificar(g,calcularRotas(g,{rapido:true,anterioresValidas:antes}));
+  if(r.size)assert.notDeepEqual(r.get("B:A").pontos,antes.get("B:A").pontos);
+  else assert.ok(r.indisponiveis.has("B:A"));
+  const final=verificar(g);assert.ok(final.size);
+  assert.deepEqual(calcularRotas(structuredClone(g)),final);
+});
+test("rotas impossíveis não impedem ligações separadas",()=>{
+  const g=grade({A:no(0,0), B:no(0,0,{pre:["A"]}), C:no(400,300),D:no(800,300,{pre:["C"]})});
+  const r=verificar(g);
+  assert.equal(r.size,1);assert.ok(r.has("D:C"));assert.ok(r.indisponiveis.has("B:A"));
 });

@@ -95,8 +95,7 @@ export function setClasse(elemento, classe, ligada) {
 // ---------- aresta ----------
 
 // <g class="aresta aresta--pre|co" data-filho data-mae> com, de baixo para cima:
-// contorno, linha, [seta com contorno] e a área de clique invisível. A área
-// existe sempre; o CSS só a torna clicável no modo Editar (`data-modo`).
+// contorno, linha e [seta com contorno], sem targets interativos.
 export function criarElementoAresta(documento, rota) {
   const g = svg(documento, "g", `aresta aresta--${rota.tipo}`);
   g.setAttribute("data-filho", rota.filho);
@@ -109,14 +108,13 @@ export function criarElementoAresta(documento, rota) {
     setaContorno = svg(documento, "polygon", "aresta__seta-contorno", g);
     seta = svg(documento, "polygon", "aresta__seta", g);
   }
-  const area = svg(documento, "path", "aresta__area", g);
-  for (const caminho of [contorno, linha, area, setaContorno, seta]) {
+  for (const caminho of [contorno, linha, setaContorno, seta]) {
     if (!caminho) continue;
     // Cantos vivos (I1: quinas de 90°, sem arredondar).
     caminho.setAttribute("stroke-linejoin", "miter");
     caminho.setAttribute("stroke-miterlimit", "10");
   }
-  for (const p of [contorno, linha, area]) p.setAttribute("fill", "none");
+  for (const p of [contorno, linha]) p.setAttribute("fill", "none");
   contorno.setAttribute("stroke", COR_CONTORNO);
   contorno.setAttribute("stroke-opacity", String(OPACIDADE_CONTORNO));
   contorno.setAttribute("stroke-width", String(ESPESSURA_ARESTA + 2 * FOLGA_CONTORNO));
@@ -139,7 +137,7 @@ export function criarElementoAresta(documento, rota) {
   portaContorno.setAttribute("stroke-opacity", String(OPACIDADE_CONTORNO));
   portaContorno.setAttribute("stroke-width", String(ESPESSURA_ARESTA + 2 * FOLGA_CONTORNO));
   portaLinha.setAttribute("stroke-width", String(ESPESSURA_ARESTA));
-  return { raiz: g, contorno, linha, seta, setaContorno, area, portas, portaContorno, portaLinha };
+  return { raiz: g, contorno, linha, seta, setaContorno, portas, portaContorno, portaLinha };
 }
 
 // Escreve a geometria e a cor. `cor` é a do filho (I4).
@@ -151,8 +149,6 @@ export function atualizarAresta(partes, rota, cor) {
   const d = caminhoSvg(corpo);
   partes.contorno.setAttribute("d", d);
   partes.linha.setAttribute("d", d);
-  // A área de clique cobre a rota inteira, inclusive o trecho da seta.
-  partes.area.setAttribute("d", caminhoSvg(pontos));
   partes.linha.setAttribute("stroke", cor);
   const portas = (comSeta ? [rota.contatoMae] : [rota.contatoMae, rota.contatoFilho]).map(caminhoDaPorta).join(" ");
   partes.portaContorno.setAttribute("d", portas);

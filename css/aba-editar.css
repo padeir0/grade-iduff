@@ -37,28 +37,6 @@
   outline: 2px solid var(--g-titulo-fundo, #000080);
   outline-offset: -3px;
 }
-.ed-quina::after,
-.ed-contato::after {
-  content: "";
-  box-sizing: border-box;
-  display: block;
-  width: 55%;
-  height: 55%;
-  background: var(--g-janela, #c0c0c0);
-  border: min(2px, calc(1.5px * var(--k-inv, 1))) solid var(--g-borda-escura, #333);
-  box-shadow: inset 1px 1px var(--g-borda-clara, #fff);
-  pointer-events: none;
-}
-.ed-contato { z-index: 1; }
-.ed-contato::after { border-radius: 50%; width: 55%; height: 55%; }
-.ed-alvo--selecionado { z-index: 3; }
-.ed-alvo--selecionado::after {
-  background: var(--g-titulo-fundo, #000080);
-  border-color: var(--g-titulo-texto, #fff);
-  width: 75%;
-  height: 75%;
-}
-
 /* Checkbox inteiramente dentro do canto superior direito do nó. */
 .ed-checkbox {
   z-index: 2;

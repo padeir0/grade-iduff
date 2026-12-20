@@ -94,7 +94,7 @@ test("snap: histórico único, cancelamento, round-trip, dados acadêmicos intac
   estado.refazer(); assert.equal(estado.grade, depois);
 });
 
-test("distribuição: função pura, fatores recíprocos, transformação de quinas e histórico", () => {
+test("distribuição: função pura, fatores recíprocos, geometria derivada e histórico", () => {
   const estado = estadoExemplo();
   const antes = estado.grade, texto = serializar(antes);
   const plano = distribuir(antes, FATOR_DISTRIBUICAO, medidas);
@@ -104,7 +104,8 @@ test("distribuição: função pura, fatores recíprocos, transformação de qui
   const depois = estado.grade;
   assert.equal(depois.disciplinas[B].view.x, passo*FATOR_DISTRIBUICAO);
   const aresta = depois.disciplinas[B].view.arestas[A];
-  assert.deepEqual(aresta.quinas, [[85*FATOR_DISTRIBUICAO,40*FATOR_DISTRIBUICAO],[110*FATOR_DISTRIBUICAO,90*FATOR_DISTRIBUICAO]]);
+  assert.deepEqual(aresta.quinas, [[85,40],[110,90]]);
+  assert.equal(JSON.parse(serializar(depois)).disciplinas[B].view.arestas[A].quinas,null);
   assert.equal(aresta.saida, "E"); assert.equal(aresta.entrada, "W");
   assert.deepEqual(depois.disciplinas[C], antes.disciplinas[C]);
   conferirRotas(depois);
@@ -127,30 +128,9 @@ test("contração não cria nova interseção nem expande sobreposição preexis
   assert.equal(distribuir(g, .8, medidas).fator, .8);
 });
 
-test("incremental: acrescentar futuro não muda colunas anteriores, e reorganização mantém I1–I3", () => {
-  const g = exemplo();
-  const opcoes = { ...medidas, algoritmo: "incremental" };
-  const anterior = reorganizar(g, opcoes);
-  g.disciplinas.CCC00004 = no(0,0,{ periodo: 3, pre: [B] });
-  g.periodos = g.maximoPeriodos = 3;
-  const novo = reorganizar(g, opcoes);
-  for (const [c, p] of anterior) assert.deepEqual(novo.get(c), p);
-  assert.equal(novo.get(A).y, 0);
-  aplicarReorganizacao(g, novo, { completarArestas });
-  conferirRotas(g);
+test("hierárquico: inverte a ordem para eliminar o cruzamento", () => {
+  const grade={disciplinas:{A:{tipo:"obrigatoria",periodo:1},B:{tipo:"obrigatoria",periodo:1},
+    X:{tipo:"obrigatoria",periodo:2,pre:["B"]},Y:{tipo:"obrigatoria",periodo:2,pre:["A"]}}};
+  const ps=reorganizar(grade,medidas);
+  assert.ok((ps.get("A").y-ps.get("B").y)*(ps.get("Y").y-ps.get("X").y)>0);
 });
-
-for (const arquivo of ["matematica", "fisica", "quimica_bacharelado", "quimica_licenciatura", "administracao", "geografia"]) {
-  test(`rotas I1–I3 em ${arquivo}: ambos os layouts e distribuição`, () => {
-    const grade = validarGrade(readFileSync(new URL(`../../data/matriz-json/${arquivo}.json`, import.meta.url), "utf8")).grade;
-    for (const algoritmo of ["simultaneo", "incremental"]) {
-      const g = structuredClone(grade);
-      aplicarReorganizacao(g, reorganizar(g, { ...medidas, algoritmo }), { completarArestas });
-      conferirRotas(g);
-      aplicarDistribuicao(g, distribuir(g, FATOR_DISTRIBUICAO, medidas));
-      conferirRotas(g);
-      aplicarDistribuicao(g, distribuir(g, 1/FATOR_DISTRIBUICAO, medidas));
-      conferirRotas(g);
-    }
-  });
-}

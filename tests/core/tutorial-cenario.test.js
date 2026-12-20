@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   GRADES_EXEMPLO, carregarExemplo, escolherExemplo, posicaoDeslocada,
-  planejarQuina, removerNoExemplo,
+  removerNoExemplo,
 } from "../../js/core/tutorial-cenario.js";
 
 test("Matemática tem prioridade e sucesso interrompe as tentativas", async () => {
@@ -65,20 +65,6 @@ test("movimento livre ignora nós fora do grafo e não muta a grade", () => {
   assert.deepEqual(posicaoDeslocada(g, "A", 128), { x: 0, y: 256 });
   assert.deepEqual(g, original);
   assert.throws(() => posicaoDeslocada(g, "A", 0), RangeError);
-});
-
-test("quina usa segmento interior mais longo e desvia perpendicularmente", () => {
-  const vertical = [[0, 0], [16, 0], [16, 200], [80, 200], [90, 200]];
-  const horizontal = [[0, 0], [0, 16], [300, 16], [300, 24]];
-  assert.deepEqual(planejarQuina(vertical, 32), {
-    origem: { x: 16, y: 100 }, destino: { x: 48, y: 100 },
-  });
-  assert.deepEqual(planejarQuina(horizontal, 32), {
-    origem: { x: 150, y: 16 }, destino: { x: 150, y: 48 },
-  });
-  assert.deepEqual(planejarQuina([[0, 0], [40, 0]], 8), {
-    origem: { x: 20, y: 0 }, destino: { x: 20, y: 8 },
-  });
 });
 
 test("remoção apaga apenas geometria do nó e das arestas incidentes; é idempotente", () => {

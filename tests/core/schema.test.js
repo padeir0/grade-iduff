@@ -1,3 +1,4 @@
+import { completarArestas } from "../../js/core/rota.js";
 // Grupos 1 e 2 da spec (§8): js/core/schema.js (`validarGrade`, normalização,
 // `serializar`, `nomeArquivo`). Sem arquivos, sem PDF, sem rede.
 import { test } from "node:test";
@@ -465,7 +466,6 @@ test("view inválido descarta SÓ o view daquela disciplina, que vira 'sem view'
     "y NaN": { x: 0, y: NaN },
     "x texto": { x: "1", y: 2 },
     "noGrafo texto": { noGrafo: "sim" },
-    "arestas lista": { arestas: [] },
     "view texto": "x",
     "view null": null,
     "view lista": [],
@@ -482,7 +482,7 @@ test("view inválido descarta SÓ o view daquela disciplina, que vira 'sem view'
   }
 });
 
-test("view.arestas: face desconhecida, quinas malformadas ou entrada que não é objeto invalidam o view", () => {
+test("view.arestas: metadados inválidos não descartam centros válidos", () => {
   const com = (aresta) => grade({
     [A]: disc(),
     [B]: disc({ pre: [A], view: { noGrafo: true, x: 1, y: 2, arestas: { [A]: aresta } } }),
@@ -502,8 +502,8 @@ test("view.arestas: face desconhecida, quinas malformadas ou entrada que não é
   ];
   for (const aresta of ruins) {
     const r = aceita(com(aresta));
-    assert.deepEqual(r.grade.disciplinas[B].view, { noGrafo: true, arestas: {} }, JSON.stringify(aresta));
-    assert.match(r.descartes[0], /view inválido/);
+    assert.deepEqual(r.grade.disciplinas[B].view, { noGrafo: true, x: 1, y: 2, arestas: {} }, JSON.stringify(aresta));
+    assert.match(r.descartes[0], /metadado legado/);
   }
 });
 
@@ -738,7 +738,8 @@ test("round-trip: validar → serializar → validar → serializar é estável 
   assert.deepEqual(volta.descartes, []);
   assert.equal(volta.studentDescartado, false);
   assert.equal(serializar(volta.grade), primeiro);
-  assert.deepEqual(volta.grade, aceita(EXEMPLO_3_1).grade);
+  const esperado=aceita(EXEMPLO_3_1).grade; completarArestas(esperado);
+  assert.deepEqual(volta.grade, esperado);
 });
 
 test("round-trip: descartes somem na segunda passada (o arquivo canônico não tem sobras)", () => {
@@ -766,7 +767,8 @@ test("round-trip por propriedade: 400 grades válidas sorteadas (semente fixa)",
     const r2 = validarGrade(texto);
     assert.deepEqual(r2.fatais, [], msg);
     assert.deepEqual(r2.descartes, [], msg);
-    assert.deepEqual(r2.grade, r.grade, msg);
+    const esperado=structuredClone(r.grade); completarArestas(esperado);
+    assert.deepEqual(r2.grade, esperado, msg);
     assert.equal(serializar(r2.grade), texto, msg);
     // o texto e o objeto de entrada produzem a mesma grade
     assert.deepEqual(validarGrade(JSON.stringify(g)).grade, r.grade, msg);

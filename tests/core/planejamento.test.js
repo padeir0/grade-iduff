@@ -45,10 +45,10 @@ test("co mútuo, cadeia, co concluída, desconto de CH já selecionada e CH zero
   assert.deepEqual([...r.selecao],["C","D"]); assert.equal(r.total,60);
   assert.ok(selecaoValida(r.selecao,g));
 });
-test("optativa oculta candidata; empate obrigatória/período/código, cursando não libera pré",()=>{
+test("optativa oculta excluída; empate obrigatória/período/código, cursando não libera pré",()=>{
   const g=grade({Z:d(60,[],{tipo:"optativa",periodo:0,view:{noGrafo:false}}),C:d(60,[],{periodo:2}),B:d(60,[],{periodo:1}),
     A:d(60,[],{periodo:1,student:{cursando:true}}),P:d(60,["A"])});
-  assert.deepEqual([...recomendar(g,240).selecao],["A","B","C","Z"]);
+  assert.deepEqual([...recomendar(g,240).selecao],["A","B","C"]);
   assert.ok(!disponiveis(g).has("P"));
 });
 test("previsão atualiza conclusões e CH somente no período seguinte; override e impasse finito",()=>{
@@ -68,7 +68,7 @@ test("período vazio até override maior e CH mínima impossível terminam",()=>
   assert.deepEqual(p.periodos.map(r=>r.codigos),[[],[],["A"]]);
   assert.deepEqual(p.naoPlanejadas,["B"]);
 });
-const medidas={lado:LADO_NO,stub:STUB,algoritmo:"incremental"};
+const medidas={lado:LADO_NO,stub:STUB};
 for (const arquivo of ["matematica","fisica","quimica_bacharelado","quimica_licenciatura","administracao","geografia"]){
   test(`${arquivo}: previsão respeita CH, requisitos, layout e schema`,()=>{
     const raw=JSON.parse(fs.readFileSync(new URL(`../../data/matriz-json/${arquivo}.json`,import.meta.url)));
@@ -119,3 +119,29 @@ for (const arquivo of ["matematica","fisica","quimica_bacharelado","quimica_lice
     assert.ok(chConcluida(copia)>=chConcluida(g));
   });
 }
+
+test("opcionais nunca selecionadas; pacote opcional impede obrigatória e CH real conta",()=>{
+  const g=grade({O:d(60,[],{tipo:"optativa"}),E:d(60,[],{tipo:"eletiva"}),
+    A:d(60,["O"]),B:d(60,[],{co:["E"]}),C:d(60,[],{cargaHorariaMinima:60}),
+    D:d(60,[],{view:{noGrafo:false}})});
+  const p=planejar(g,600);
+  assert.deepEqual([...recomendar(g,600).selecao],["D"]);
+  assert.deepEqual(p.naoPlanejadas,["A","B"]);
+  assert.match(p.motivos.get("A"),/opcional/);assert.match(p.motivos.get("B"),/opcional/);
+  assert.ok(!p.colunas.has("O")&&!p.colunas.has("E"));
+  g.disciplinas.O.student.concluida=true;
+  const r=recomendar(g,600);
+  assert.ok(r.selecao.has("A")&&r.selecao.has("C")&&!r.selecao.has("E"));
+});
+test("fixos pessoais preservam exatos concluídas e opcionais, inclusive fora da malha",()=>{
+  const v=(x,y)=>({noGrafo:true,x,y});
+  const g=grade({A:d(60,[],{student:{concluida:true},view:v(-12.345,22.678)}),
+    B:d(60,[],{tipo:"optativa",view:v(900.1,-200.4)}),
+    C:d(60,["A"],{view:v(99,99)}),D:d(60,[],{tipo:"eletiva",student:{concluida:true},view:v(811.25,500.123)})});
+  const p=planejar(g,120);
+  const fixos=new Set(["A","B","D"]), origemX=811.25+passoColunas(medidas);
+  const ps=reorganizar(g,{...medidas,fixos,origemX,colunasPorCodigo:new Map([...p.colunas].map(([c,k])=>[c,k-1]))});
+  assert.deepEqual([...ps.keys()],["C"]);assert.equal(ps.get("C").x,origemX);
+  const antes=structuredClone(g);aplicarReorganizacao(g,ps,{completarArestas});
+  for(const c of fixos)assert.deepEqual([g.disciplinas[c].view.x,g.disciplinas[c].view.y],[antes.disciplinas[c].view.x,antes.disciplinas[c].view.y]);
+});

@@ -15,7 +15,7 @@ svg { width: 100%; height: auto; display: block; background: #008080; }
 </style>
 </head>
 <body>
-<h1>Layout simultâneo × incremental por período</h1>
+<h1>Posições importadas × layout hierárquico</h1>
 <p>Mesmas disciplinas obrigatórias e mesmas escalas por curso. Cruzamentos são interseções
 interiores perpendiculares entre segmentos de arestas distintas (não contam contatos,
 sobreposições colineares ou quinas). Altura e comprimento em unidades de mundo; tempo mediano
@@ -33,12 +33,12 @@ const svg = (tag, attrs, pai) => {
   if (pai) pai.append(el);
   return el;
 };
-for (const nome of ["matematica", "fisica", "quimica_bacharelado", "quimica_licenciatura"]) {
+for (const nome of ["matematica", "fisica", "quimica_bacharelado", "quimica_licenciatura", "administracao", "geografia"]) {
   try {
     const res = await fetch("../data/matriz-json/" + nome + ".json");
     if (!res.ok) throw new Error("HTTP " + res.status);
     const grade = await res.json();
-    const resultados = ["simultaneo","incremental"].map(a => compararLayout(grade,a));
+    const resultados = ["importado","hierarquico"].map(a => compararLayout(grade,a));
     const pontos = resultados.flatMap(r => [...r.posicoes.values(), ...r.rotas.flatMap(r => r.pontos.map(([x,y])=>({x,y})))] );
     const margem = LADO_NO/2 + 20;
     const x = Math.min(...pontos.map(p=>p.x))-margem, y = Math.min(...pontos.map(p=>p.y))-margem;
@@ -48,10 +48,10 @@ for (const nome of ["matematica", "fisica", "quimica_bacharelado", "quimica_lice
     for (const [i, r] of resultados.entries()) {
       const f = e("figure");
       const m = r.metricas;
-      f.append(e("figcaption", (i ? "Incremental" : "Simultâneo") + ": " +
-        m.cruzamentos + " cruzamentos · altura " + m.altura.toFixed(1) +
+      f.append(e("figcaption", (i ? "Hierárquico" : "Importado") + ": " +
+        m.cruzamentos + " cruzamentos · " + m.noAresta + " colisões · altura " + m.altura.toFixed(1) +
         " · comprimento " + m.comprimento.toFixed(1) + " · " + m.ms.toFixed(2) + " ms"));
-      const desenho = svg("svg", { viewBox: [x,y,w,h].join(" "), role: "img", "aria-label": i?"Grafo incremental":"Grafo simultâneo" }, f);
+      const desenho = svg("svg", { viewBox: [x,y,w,h].join(" "), role: "img", "aria-label": i?"Grafo hierárquico":"Grafo importado" }, f);
       for (const rota of r.rotas) svg("polyline", {
         points: rota.pontos.map(p=>p.join(",")).join(" "), fill:"none", stroke:"#233", "stroke-width":4,
         ...(rota.tipo==="co"?{"stroke-dasharray":"8 6"}:{})

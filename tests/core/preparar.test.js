@@ -1,3 +1,4 @@
+import { completarArestas as normalizarArestas } from "../../js/core/rota.js";
 // js/core/preparar.js (D33), com layout e rotas falsos que seguem os contratos
 // das trilhas 01 e 02, e o schema.js de verdade.
 import { test } from "node:test";
@@ -149,7 +150,8 @@ test("completa view e student ausentes em grade montada por código", () => {
 
 test("a saída passa pelo round-trip do schema", () => {
   const saida = prepararGrade(exemplo(), deps());
-  assert.deepEqual(validar(serializar(saida)), saida);
+  const normalizada=structuredClone(saida); normalizarArestas(normalizada);
+  assert.deepEqual(validar(serializar(saida)), normalizada);
 });
 
 test("as grades embutidas ficam preparadas e sobrevivem ao round-trip", () => {
@@ -165,6 +167,7 @@ test("as grades embutidas ficam preparadas e sobrevivem ao round-trip", () => {
         if (saida.disciplinas[mae].view.noGrafo) assert.ok(d.view.arestas[mae], `${nome}: ${mae}`);
       }
     }
-    assert.deepEqual(validar(serializar(saida)), saida);
+    const normalizada=structuredClone(saida); normalizarArestas(normalizada);
+  assert.deepEqual(validar(serializar(saida)), normalizada);
   }
 });

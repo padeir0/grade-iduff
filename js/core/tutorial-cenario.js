@@ -25,7 +25,7 @@ export async function carregarExemplo(carregar) {
 
 /**
  * Escolhe uma aresta real (preferindo pré-requisito) para o mesmo nó servir
- * às demonstrações de movimento, requisitos, quina, contato e remoção.
+ * às demonstrações de movimento, requisitos e remoção.
  * Sem arestas, ainda é possível demonstrar o nó; sem nós, só os controles.
  */
 export function escolherExemplo(grade, rotas) {
@@ -57,25 +57,6 @@ export function posicaoDeslocada(grade, codigo, lado) {
       if (livre(py)) return { x, y: py };
     }
   }
-}
-
-/**
- * Usa o maior segmento interior para a quina, longe dos pontos de contato.
- * Uma rota curta pode ter apenas um segmento; mesmo assim há um ponto médio.
- */
-export function planejarQuina(pontos, desvio) {
-  const segmentos = pontos.slice(1).map((b, i) => [pontos[i], b]);
-  const internos = segmentos.slice(1, -1);
-  const candidatos = internos.length ? internos : segmentos;
-  const comprimento = ([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const melhor = candidatos.reduce((a, b) => comprimento(b) > comprimento(a) ? b : a);
-  const [a, b] = melhor;
-  const origem = { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 };
-  // Um deslocamento perpendicular, não ao longo da reta, torna a mudança visível.
-  const destino = a[0] === b[0]
-    ? { x: origem.x + desvio, y: origem.y }
-    : { x: origem.x, y: origem.y + desvio };
-  return { origem, destino };
 }
 
 /** Remoção de demonstração usa a operação real da aba Optativas. */

@@ -1,6 +1,6 @@
 // A prioridade é estrutural; disponibilidade e CH são do aluno no início
 // de cada período. A previsão nunca altera a grade recebida.
-import { descendentes, disponiveis, fechamentoCo } from "./graph.js";
+import { descendentes, disponiveis, fechamentoCo, chConcluida } from "./graph.js";
 
 export const limiteValido = n => Number.isSafeInteger(n) && n > 0;
 const concluida = d => d.student?.concluida === true;
@@ -22,9 +22,9 @@ export function recomendar(grade, limite, ordem = ordenarPrioridade(grade)) {
   const D = disponiveis(grade);
   let selecao = new Set();
   for (const codigo of ordem.ranking) {
-    if (!D.has(codigo) || selecao.has(codigo)) continue;
+    if (grade.disciplinas[codigo].tipo !== "obrigatoria" || !D.has(codigo) || selecao.has(codigo)) continue;
     const T = fechamentoCo(selecao, grade, { adicionou: codigo }).selecao;
-    if ([...T].every(c => D.has(c)) && ch(grade, T) <= limite) selecao = T;
+    if ([...T].every(c => D.has(c) && grade.disciplinas[c].tipo === "obrigatoria") && ch(grade, T) <= limite) selecao = T;
   }
   const total = ch(grade, selecao);
   return { selecao, total, saldo: limite - total, limite, prioridades: ordem.prioridades, disponiveis: D };
@@ -44,7 +44,7 @@ export function planejar(grade, limite, overrides = new Map()) {
   const colunas = new Map();
   const pendentes = new Set();
   for (const [c, d] of Object.entries(disciplinas)) {
-    if (concluida(d)) colunas.set(c, 0); else pendentes.add(c);
+    if (!concluida(d) && d.tipo === "obrigatoria") pendentes.add(c);
   }
   const periodos = [];
   const ultimoOverride = Math.max(0, ...overrides.keys());
@@ -72,8 +72,17 @@ export function planejar(grade, limite, overrides = new Map()) {
   const final = periodos.length + 1;
   for (const c of pendentes) {
     colunas.set(c, final);
-    motivos.set(c, D.has(c) ? "Não cabe no limite com os co-requisitos." :
-      "Pré/co-requisitos ou carga horária mínima não satisfeitos.");
+    const pacote = fechamentoCo(new Set(), simulada, { adicionou: c }).selecao;
+    const opcional = [...pacote].some(k => disciplinas[k].tipo !== "obrigatoria")
+      || [...pacote].some(k => (disciplinas[k].pre ?? []).some(pre =>
+        disciplinas[pre] && !concluida(disciplinas[pre]) && disciplinas[pre].tipo !== "obrigatoria"));
+    const pres = [...pacote].flatMap(k=>(disciplinas[k].pre??[]).filter(v=>disciplinas[v]&&!concluida(disciplinas[v])));
+    const insuficiente = [...pacote].find(k=>(disciplinas[k].cargaHorariaMinima??0)>chConcluida(simulada));
+    motivos.set(c, opcional ? "Requisito opcional não concluído; deve ser escolhido manualmente." :
+      insuficiente ? `Carga horária mínima não satisfeita para ${insuficiente}: exige ${disciplinas[insuficiente].cargaHorariaMinima} h.` :
+      pres.length ? `Pré-requisitos pendentes: ${[...new Set(pres)].join(", ")}.` :
+      D.has(c) ? "Não cabe no limite com os co-requisitos." : "Co-requisitos pendentes ou indisponíveis.");
+
   }
   return { periodos, naoPlanejadas: [...pendentes], motivos, colunas };
 }

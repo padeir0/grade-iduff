@@ -1,10 +1,10 @@
 import { proporHistorico } from "../core/historico-escolar.js";
 import { ancestrais, descendentes, coDe, coPor } from "../core/graph.js";
 import {
-  calcularRotas, chaveAresta, definirFace, inserirQuina, moverQuina, LADO_NO, STUB,
+  calcularRotas, LADO_NO,
 } from "../core/rota.js";
 import {
-  carregarExemplo, escolherExemplo, posicaoDeslocada, planejarQuina, removerNoExemplo,
+  carregarExemplo, escolherExemplo, posicaoDeslocada, removerNoExemplo,
 } from "../core/tutorial-cenario.js";
 
 const ancora = (id) => `[data-ui="${id}"]`;
@@ -15,7 +15,6 @@ function reproduzirEdicao(app, exemplo, fase) {
   const { estado } = app;
   const { codigo, mae } = exemplo;
   if (!codigo) return {};
-  const rota = () => calcularRotas(estado.grade).get(chaveAresta(codigo, mae));
   let ponto;
   if (fase >= 1) {
     estado.aplicar("Mover disciplina", (grade) => {
@@ -27,21 +26,17 @@ function reproduzirEdicao(app, exemplo, fase) {
       grade.disciplinas[codigo].student.concluida = true;
     });
   }
-  if (fase >= 3 && mae && rota()) {
-    const { origem, destino } = planejarQuina(rota().pontos, 2 * STUB);
-    ponto = destino;
-    estado.aplicar("Criar e mover quina", (grade) => {
-      const indice = inserirQuina(grade, codigo, mae, origem);
-      moverQuina(grade, codigo, mae, indice, ponto);
+  if (fase >= 3 && mae) {
+    estado.aplicar("Mover disciplina", grade => {
+      ponto=posicaoDeslocada(grade,codigo,LADO_NO);
+      Object.assign(grade.disciplinas[codigo].view,ponto);
     });
   }
-  if (fase >= 4 && mae && rota()) {
-    const atual = rota().contatoFilho.face;
-    const nova = { N: "E", E: "S", S: "W", W: "N" }[atual];
-    estado.aplicar("Mudar ponto de contato", (grade) => {
-      definirFace(grade, codigo, mae, "entrada", nova);
+  if (fase >= 4 && mae) {
+    estado.aplicar("Mover pré-requisito", grade => {
+      ponto=posicaoDeslocada(grade,mae,LADO_NO);
+      Object.assign(grade.disciplinas[mae].view,ponto);
     });
-    ponto = rota()?.contatoFilho;
   }
   if (fase >= 5) {
     ponto = estado.grade.disciplinas[codigo].view;
@@ -197,12 +192,12 @@ export function criarPassos() {
     { alvo: ancora("aba-editar"), texto: "Na aba Editar, você pode modificar a organização do grafo e acompanhar seu progresso.", antes: (app) => preparar(app, { aba: "editar", aberto: true }) },
     { alvo: ancora("no"), texto: "Arraste um nó para mudar sua posição. Com Encaixe ligado, a coluna muda, mas o período oficial não. As arestas acompanham o nó.", antes: editar(1) },
     { alvo: ancora("btn-snap"), texto: "Desligue Encaixe para mover disciplinas livremente. Expandir e Contrair mudam as distâncias no grafo, sem alterar o tamanho dos nós.", antes: (app) => preparar(app, { aba: "editar", aberto: true }) },
-    { alvo: ancora("planejamento-limite"), texto: "Informe o máximo de horas por período. A recomendação prioriza disciplinas que desbloqueiam mais pré-requisitos transitivamente e respeita o limite e a disponibilidade.", antes: (app) => preparar(app, { aba: "editar", aberto: true }) },
-    { alvo: ancora("ed-algoritmo-layout"), texto: "Reorganizar oferece Oficial (períodos da matriz) ou De acordo com as preferências do usuário (previsão com os limites de Planejamento).", antes: (app) => preparar(app, { aba: "editar", aberto: true }) },
+    { alvo: ancora("planejamento-limite"), texto: "Informe o máximo de horas por período. A borda verde recomenda apenas obrigatórias disponíveis que destravam mais disciplinas, respeitando o teto.", antes: (app) => preparar(app, { aba: "editar", aberto: true }) },
+    { alvo: ancora("ed-algoritmo-layout"), texto: "Reorganizar oferece Oficial (períodos da matriz) ou De acordo com as preferências do usuário (previsão das obrigatórias com os limites de Planejamento, mantendo concluídas e opcionais nas posições atuais).", antes: (app) => preparar(app, { aba: "editar", aberto: true }) },
     { alvo: ancora("ed-concluida"), texto: "A caixa de seleção marca a disciplina como concluída, sem mudar a nota.", antes: editar(2) },
     { alvo: ancora("popover-edicao"), texto: "Toque no nó sem arrastar para editar notas, dificuldade e cor. Salve para aplicar as mudanças.", antes: (app) => preparar(app, { aba: "editar", fase: 2, foco: true, popover: true }) },
-    { alvo: ancora("ed-quina"), texto: "Clique na aresta para criar uma quina e arraste-a para ajustar o caminho. Botão direito ou toque longo remove a quina.", antes: editar(3) },
-    { alvo: ancora("ed-contato"), texto: "Arraste o ponto de contato para outra face do quadrado. Veja a mudança na entrada da aresta.", antes: editar(4) },
+    { alvo: ancora("grafo"), texto: "As arestas desviam automaticamente das disciplinas. Arraste os nós; não é preciso editar caminhos.", antes: editar(3) },
+    { alvo: ancora("grafo"), texto: "Alinhe sequências de disciplinas em linhas como preferir. Os contatos e desvios são escolhidos automaticamente.", antes: editar(4) },
     { alvo: ancora("grafo"), texto: "Remover do grafo oculta o nó e suas arestas, mas preserva a disciplina e os requisitos.", antes: editar(5) },
     { alvo: ancora("btn-desfazer"), texto: "Desfazer recupera a disciplina removida. Refazer repete a última ação desfeita.", antes: editar(6) },
     { alvo: ancora("lista-optativas"), texto: "No topo de Editar estão as Optativas e as outras disciplinas fora do grafo. Pesquise por nome ou código. Arraste uma delas ou use Adicionar ao grafo.", antes: (app) => preparar(app, { aba: "editar", aberto: true, fase: 6 }) },

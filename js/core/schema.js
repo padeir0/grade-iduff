@@ -1,3 +1,4 @@
+import { completarArestas } from "./rota.js";
 // core/schema.js
 // O formato do `.json` (spec §3): validação e importação (`validarGrade`),
 // serialização canônica (`serializar`) e nome do arquivo exportado (`nomeArquivo`).
@@ -286,15 +287,17 @@ function lerView(view, caminho, tipo, pre, co, descartes) {
     }
     if (presente(view, "arestas")) {
       if (!ehObjeto(view.arestas)) {
-        problemas.push(`arestas: esperado objeto, veio ${descrever(view.arestas)}`);
+        avisos.push(`${caminho}.arestas: metadados legados inválidos, descartados`);
       } else {
         for (const chave of Object.keys(view.arestas)) {
           if (!pre.includes(chave) && !co.includes(chave)) {
             avisos.push(`${caminho}.arestas.${rotulo(chave)}: não está em pre nem em co, descartada`);
             continue;
           }
+          const errosAresta = [];
           const aresta = lerAresta(view.arestas[chave], `arestas.${chave}`,
-            `${caminho}.arestas.${chave}`, problemas, avisos);
+            `${caminho}.arestas.${chave}`, errosAresta, avisos);
+          errosAresta.forEach(e => avisos.push(`${caminho}.${e}: metadado legado descartado`));
           if (aresta) lidas.set(chave, aresta);
         }
       }
@@ -617,6 +620,8 @@ function canonicaDisciplina(d) {
 // torna `serializar(validarGrade(serializar(g)).grade)` igual a `serializar(g)`.
 // Período 0 vem no fim, como nos embutidos (decisão da integração).
 export function serializar(grade) {
+  grade = structuredClone(grade);
+  completarArestas(grade);
   const ordenadas = Object.entries(grade.disciplinas)
     .sort(([, a], [, b]) => Number(a.periodo === 0) - Number(b.periodo === 0) || a.periodo - b.periodo);
   const raiz = {

@@ -1,10 +1,7 @@
+import { LADO_NO, STUB, completarArestas } from "../core/rota.js";
+import { reorganizar, encaixarColuna, distribuir, FATOR_DISTRIBUICAO, passoColunas, ORIGEM_COLUNAS } from "../core/layout.js";
 import {
-  LADO_NO, STUB, inserirQuina, moverQuina, removerQuina, definirFace,
-  encaixarFace, completarArestas,
-} from "../core/rota.js";
-import { reorganizar, encaixarColuna, distribuir, FATOR_DISTRIBUICAO } from "../core/layout.js";
-import {
-  marcarConcluida, moverNo, aplicarReorganizacao, aplicarDistribuicao, contatosNoAlvo,
+  marcarConcluida, moverNo, aplicarReorganizacao, aplicarDistribuicao,
 } from "../core/edicao.js";
 import { criarGestosEdicao } from "./editar-gestos.js";
 import { mostrarEditor } from "./editar-popover.js";
@@ -12,7 +9,6 @@ import { criarPainelPlanejamento } from "./planejamento.js";
 import { criarPainelOptativas } from "./aba-optativas.js";
 import { elemento, botao, erroMensagem } from "./editar-dom.js";
 
-const chaveContato = (r, ponta) => JSON.stringify([r.filho, r.mae, ponta]);
 const centro = (d) => ({ x: d.view.x, y: d.view.y });
 const desenhado = (d) => (d.view?.noGrafo ?? d.tipo === "obrigatoria")
   && Number.isFinite(d.view?.x) && Number.isFinite(d.view?.y);
@@ -21,10 +17,6 @@ function posicionar(el, x, y) {
   el.style.left = `${x}px`;
   el.style.top = `${y}px`;
   return el;
-}
-
-function rotuloContato(c) {
-  return `${c.tipo === "pre" ? "Pré" : "Co"}: ${c.mae} → ${c.filho} (${c.ponta === "saida" ? "saída" : "entrada"})`;
 }
 
 // Cada ativação assume apenas os gestos de Editar. A camada de ferramentas
@@ -56,7 +48,7 @@ export function criarAba(app) {
   }
   const campoAlgoritmo = elemento("label", "ed-campo");
   campoAlgoritmo.append(elemento("span", "", "Layout ao reorganizar"), algoritmo);
-  painel.append(elemento("p", "", "Arraste disciplinas, quinas e contatos. Toque numa aresta para criar uma quina; botão direito ou toque longo para removê-la."),
+  painel.append(elemento("p", "", "Arraste disciplinas para organizar a grade. As arestas contornam os nós automaticamente."),
     elemento("p", "", "Clique na disciplina para editar; use o checkbox para marcar como concluída."),
     linhaDistribuicao, campoAlgoritmo, btnReorganizar);
 
@@ -65,9 +57,7 @@ export function criarAba(app) {
   let geracao = 0;
   let offRenderizar, offEstado;
   let popover = null;
-  let selecionado = null;
   let reorganizando = false;
-  let contatos = [];
   let snap = true;
   let alvoSnap = null;
   const medidas = { lado: LADO_NO, stub: STUB };
@@ -163,146 +153,6 @@ export function criarAba(app) {
     });
   }
 
-  function operacaoAresta(ev, filho, mae) {
-    const inicio = ponto(ev);
-    let indice, original;
-    return gestos.iniciar(ev, {
-      rotulo: "Criar quina",
-      preparar(g) {
-        indice = inserirQuina(g, filho, mae, inicio);
-        const [x, y] = g.disciplinas[filho].view.arestas[mae].quinas[indice];
-        original = { x, y };
-      },
-      arrastar(p) {
-        return (g) => moverQuina(g, filho, mae, indice, {
-          x: original.x + p.x - inicio.x, y: original.y + p.y - inicio.y,
-        });
-      },
-    });
-  }
-
-  function alcaQuina(r, [x, y], indice) {
-    const el = posicionar(botao("", "ed-alvo ed-quina"), x, y);
-    el.dataset.ui = "ed-quina";
-    el.dataset.filho = r.filho;
-    el.dataset.mae = r.mae;
-    el.dataset.indice = String(indice);
-    const rotulo = `Quina ${indice + 1} de ${r.mae} para ${r.filho}`;
-    el.setAttribute("aria-label", rotulo);
-    el.title = rotulo;
-    const remover = () => acao("Remover quina", (g) => removerQuina(g, r.filho, r.mae, indice));
-    el.addEventListener("pointerdown", (ev) => {
-      if (gestos.secundario(ev, remover)) return;
-      const inicio = ponto(ev);
-      gestos.iniciar(ev, {
-        rotulo: "Mover quina",
-        arrastar(p) {
-          return (g) => moverQuina(g, r.filho, r.mae, indice, {
-            x: x + p.x - inicio.x, y: y + p.y - inicio.y,
-          });
-        },
-        secundario: remover,
-      });
-    });
-    el.addEventListener("keydown", (ev) => {
-      if (ev.key === "Delete" || ev.key === "Backspace") {
-        ev.preventDefault();
-        remover();
-      }
-    });
-    return el;
-  }
-
-  function faceAtual(c, grade) {
-    return grade?.disciplinas[c.filho]?.view?.arestas?.[c.mae]?.[c.ponta] ?? c.face;
-  }
-
-  // Quando os contatos se sobrepõem, não confiamos no z-index para decidir.
-  // O usuário escolhe a aresta e pode arrastar sua alça destacada ou usar
-  // os quatro botões (alternativa de teclado/toque à edição por arrasto).
-  function escolherContato(candidatos, c) {
-    if (!ativo || !estado.grade) return;
-    const caixa = elemento("div", "ed-popover g-janela");
-    caixa.dataset.ui = "ed-seletor-contato";
-    const lista = elemento("select", "g-campo");
-    for (const candidato of candidatos) {
-      const item = elemento("option", "", rotuloContato(candidato));
-      item.value = candidato.id;
-      lista.append(item);
-    }
-    lista.value = c.id;
-    const campo = elemento("label", "ed-campo");
-    campo.append(elemento("span", "", "Aresta"), lista);
-    caixa.append(campo);
-    const faces = elemento("div", "ed-acoes");
-    const atual = () => candidatos.find((a) => a.id === lista.value);
-    const original = estado.grade;
-    const janela = mostrar(c.codigo, caixa, "Ponto de contato");
-    for (const [face, nome] of [["N", "Cima"], ["E", "Direita"], ["S", "Baixo"], ["W", "Esquerda"]]) {
-      const btn = botao(nome);
-      btn.addEventListener("click", () => {
-        if (estado.grade !== original) return;
-        const a = atual();
-        if (a && faceAtual(a, original) !== face) {
-          acao("Mover ponto de contato", (g) => definirFace(g, a.filho, a.mae, a.ponta, face));
-        }
-        janela.fechar();
-      });
-      faces.append(btn);
-    }
-    const selecionar = botao("Selecionar para arrastar");
-    selecionar.addEventListener("click", () => {
-      if (estado.grade !== original) return;
-      selecionado = atual()?.id ?? null;
-      janela.fechar();
-      reconstruir({ grade: estado.grade, rotas: grafo.rotas });
-    });
-    caixa.append(faces, selecionar);
-    janela.atualizar();
-  }
-
-  function alcaContato(c) {
-    const el = posicionar(botao("", "ed-alvo ed-contato"), c.x, c.y);
-    el.dataset.ui = "ed-contato";
-    el.dataset.filho = c.filho;
-    el.dataset.mae = c.mae;
-    el.dataset.ponta = c.ponta;
-    const rotulo = rotuloContato(c);
-    el.setAttribute("aria-label", rotulo);
-    el.title = rotulo;
-    if (selecionado === c.id) el.classList.add("ed-alvo--selecionado");
-    function candidatos(p) {
-      const achados = contatosNoAlvo(contatos, p, grafo.viewport.k, el.getBoundingClientRect().width);
-      if (!achados.some((a) => a.id === c.id)) achados.push(c);
-      return achados;
-    }
-    el.addEventListener("pointerdown", (ev) => {
-      const opcoes = candidatos(ponto(ev));
-      if (opcoes.length > 1 && selecionado !== c.id) {
-        gestos.iniciar(ev, {
-          rotulo: "Selecionar contato",
-          aoSoltar: () => escolherContato(opcoes, c),
-        });
-        return;
-      }
-      gestos.iniciar(ev, {
-        rotulo: "Mover ponto de contato",
-        arrastar(p, grade) {
-          const no = grade.disciplinas[c.codigo];
-          const face = encaixarFace(centro(no), p);
-          if (face === faceAtual(c, grade)) return null;
-          return (g) => definirFace(g, c.filho, c.mae, c.ponta, face);
-        },
-        clicar: () => escolherContato(opcoes, c),
-      });
-    });
-    el.addEventListener("click", (ev) => {
-      // Enter/Espaço não têm pointerdown; clique de ponteiro já foi tratado.
-      if (ev.detail === 0) escolherContato(candidatos(c), c);
-    });
-    return el;
-  }
-
   function checkbox(codigo, d) {
     const label = posicionar(elemento("label", "ed-alvo ed-checkbox"),
       d.view.x + LADO_NO / 2 - 2, d.view.y - LADO_NO / 2 + 2);
@@ -333,40 +183,36 @@ export function criarAba(app) {
     return label;
   }
 
-  function reconstruir({ grade, rotas }) {
+  // Checkboxes estáveis: mover um nó não reconstrói controles dos outros.
+  const checkboxes = new Map();
+  function reconstruir({ grade }) {
     if (!ativo) return;
     atualizarBotoes();
-    const foco = camada.contains(document.activeElement) ? document.activeElement.dataset : null;
-    const fragmento = document.createDocumentFragment();
-    contatos = [];
-    for (const r of rotas.values()) {
-      for (const [i, p] of (r.quinas ?? []).entries()) fragmento.append(alcaQuina(r, p, i));
-      for (const [ponta, codigo, p] of [
-        ["saida", r.mae, r.contatoMae], ["entrada", r.filho, r.contatoFilho],
-      ]) {
-        contatos.push({ ...p, id: chaveContato(r, ponta), ponta, codigo,
-          filho: r.filho, mae: r.mae, tipo: r.tipo });
+    const visiveis = new Set();
+    for(const [codigo,d] of Object.entries(grade?.disciplinas??{})){
+      if(!desenhado(d))continue;
+      visiveis.add(codigo);
+      let registro=checkboxes.get(codigo);
+      if(!registro){
+        const el=checkbox(codigo,d);
+        registro={el,assinatura:null};checkboxes.set(codigo,registro);camada.append(el);
+      }
+      const assinatura=JSON.stringify([d.view.x,d.view.y,d.student?.concluida,d.nome]);
+      if(assinatura!==registro.assinatura){
+        posicionar(registro.el,d.view.x+LADO_NO/2-2,d.view.y-LADO_NO/2+2);
+        const input=registro.el.querySelector("input");
+        input.checked=Boolean(d.student?.concluida);
+        const texto=`Concluída: ${d.nome??codigo} (${codigo})`;
+        input.setAttribute("aria-label",texto);registro.el.title=texto;
+        registro.assinatura=assinatura;
       }
     }
-    if (!contatos.some((c) => c.id === selecionado)) selecionado = null;
-    for (const c of contatos) fragmento.append(alcaContato(c));
-    for (const [codigo, d] of Object.entries(grade?.disciplinas ?? {})) {
-      if (desenhado(d)) fragmento.append(checkbox(codigo, d));
-    }
+    for(const [codigo,r] of checkboxes)if(!visiveis.has(codigo)){r.el.remove();checkboxes.delete(codigo);}
     if (alvoSnap) {
-      const guia = posicionar(elemento("span", "ed-guia-snap", `Coluna ${alvoSnap.indice}`),
-        alvoSnap.x, alvoSnap.y - LADO_NO / 2);
-      guia.dataset.ui = "ed-alvo-snap";
-      guia.setAttribute("aria-hidden", "true");
-      fragmento.append(guia);
-    }
-    camada.replaceChildren(fragmento);
-    if (foco?.ui) {
-      // Não interpolar códigos importados em seletor CSS. Restitui foco de
-      // teclado apenas ao controle semanticamente idêntico após redesenho.
-      const novo = [...camada.querySelectorAll("[data-ui]")].find((el) =>
-        ["ui", "codigo", "filho", "mae", "ponta", "indice"].every((k) => el.dataset[k] === foco[k]));
-      novo?.focus({ preventScroll: true });
+      let guia=camada.querySelector('[data-ui="ed-alvo-snap"]');
+      if(!guia){guia=elemento("span","ed-guia-snap");guia.dataset.ui="ed-alvo-snap";guia.setAttribute("aria-hidden","true");camada.append(guia);}
+      guia.textContent=`Coluna ${alvoSnap.indice}`;
+      posicionar(guia,alvoSnap.x,alvoSnap.y-LADO_NO/2);
     }
   }
 
@@ -385,14 +231,22 @@ export function criarAba(app) {
     try {
       const sim = await mensagens.confirmar({
         titulo: "Reorganizar a grade?",
-        texto: "As posições, faces e quinas manuais serão substituídas pelo layout automático.",
+        texto: plano ? "Somente as posições das obrigatórias pendentes visíveis serão substituídas. Concluídas e opcionais permanecem onde estão." : "As posições de todas as disciplinas visíveis poderão mudar.",
         rotuloSim: "Reorganizar", rotuloNao: "Cancelar",
       });
       if (!sim || !ativo || geracao !== token || estado.grade !== original || gestos.ocupado) return;
-      estado.aplicar("Reorganizar grade", (g) => {
-        const posicoes = reorganizar(g, { ...medidas, algoritmo: "incremental", ...(modoLayout === "preferencias" ? { colunasPorCodigo: plano.colunas } : {}) });
-        aplicarReorganizacao(g, posicoes, { completarArestas });
-      });
+      const fixos = new Set(), concluidas = [];
+      if (plano) for (const [c,d] of Object.entries(original.disciplinas)) {
+        if (!desenhado(d)) continue;
+        if (d.student?.concluida || d.tipo !== "obrigatoria") fixos.add(c);
+        if (d.student?.concluida) concluidas.push(d.view.x);
+      }
+      const inicio = concluidas.length ? Math.max(...concluidas) + passoColunas(medidas) : ORIGEM_COLUNAS;
+      const posicoes = reorganizar(original, { ...medidas, fixos, ...(modoLayout === "preferencias" ?
+        { colunasPorCodigo: new Map([...plano.colunas].map(([c,p])=>[c,p-1])), origemX: inicio } : {}) });
+      if (!posicoes.size) { mensagens.discreto("Não há disciplinas obrigatórias pendentes visíveis para reorganizar."); return; }
+      if ([...posicoes].some(([c,p])=>p.x!==original.disciplinas[c].view.x || p.y!==original.disciplinas[c].view.y))
+        estado.aplicar("Reorganizar grade", g => aplicarReorganizacao(g, posicoes, { completarArestas }));
       grafo.registrarLayoutPlanejado(plano);
     } catch (erro) { mensagens.discreto(erroMensagem(erro)); }
     finally { reorganizando = false; atualizarBotoes(); }
@@ -413,7 +267,6 @@ export function criarAba(app) {
         if (origem !== "persistencia") fecharPopover();
         atualizarBotoes();
         if (origem === "abrir" || origem === "limpar") {
-          selecionado = null;
           gestos.cancelar();
         }
       });
@@ -421,7 +274,6 @@ export function criarAba(app) {
         nome: "editar",
         aoCancelarGesto: () => gestos.cancelar(),
         aoPressionarNo: operacaoNo,
-        aoPressionarAresta: operacaoAresta,
         aoClicarNo(codigo, ev) {
           if (!ev || ev.button === 0) abrirEditor(codigo);
         },
@@ -439,8 +291,7 @@ export function criarAba(app) {
       optativas.aoDesativar();
       planejamento.desativar();
       fecharPopover();
-      selecionado = null;
-      contatos = [];
+      checkboxes.clear();
       camada.replaceChildren();
       grafo.definirDestaque(null);
       grafo.definirModo(null);

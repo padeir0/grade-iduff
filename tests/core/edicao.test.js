@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { alunoPadrao, validarAluno, MEDIA_APROVACAO, MEDIA_MINIMA_VS } from "../../js/core/aluno.js";
 import {
   marcarConcluida, salvarAluno, definirCor, moverNo, aplicarReorganizacao,
-  dependentesDesenhados, contatosNoAlvo,
+  dependentesDesenhados,
 } from "../../js/core/edicao.js";
 
 function grade() {
@@ -186,18 +186,4 @@ test("aviso: descendentes transitivos presentes, não co-requisitos nem removido
   assert.deepEqual(dependentesDesenhados(g, "C"), []);
   delete g.disciplinas.C.view;
   assert.deepEqual(new Set(dependentesDesenhados(g, "A")), new Set(["B", "C"]));
-});
-
-test("contatos: quadrado de tela, todos os sobrepostos, inclusive na borda", () => {
-  const contatos = [
-    { id: "a", x: 0, y: 0 }, { id: "b", x: 0, y: 0 },
-    { id: "c", x: 22, y: 22 }, { id: "d", x: 22.01, y: 0 },
-  ];
-  const antes = structuredClone(contatos);
-  const ids = (zoom) => contatosNoAlvo(contatos, { x: 0, y: 0 }, zoom).map((c) => c.id);
-  assert.deepEqual(ids(1), ["a", "b", "c"]);
-  assert.deepEqual(ids(2), ["a", "b"]);
-  assert.deepEqual(ids(0.5), ["a", "b", "c", "d"]);
-  assert.deepEqual(contatos, antes);
-  assert.deepEqual(contatosNoAlvo(contatos, { x: 100, y: 0 }, 1), []);
 });

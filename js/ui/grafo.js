@@ -20,7 +20,7 @@
 //     │    └─ ferramentas  <div>, espaço de mundo, VAZIA: é do modo Editar
 //     └─ tela              <div>, espaço de tela (popovers); pointer-events: none
 
-import { LADO_NO, calcularRotas } from "../core/rota.js";
+import { LADO_NO, calcularRotas, assinaturaGeometria } from "../core/rota.js";
 import {
   areaVisivel as areaVisivelDoViewport, ajustarATela, limitesDosCentros, mundoParaTela,
   panear, pincar, telaParaMundo, viewportInicial, zoomarNoPonto,
@@ -79,7 +79,7 @@ export function criarGrafo({
   camadaArestas.setAttribute("width", "1");
   camadaArestas.setAttribute("height", "1");
   camadaArestas.style.overflow = "visible";
-  // O <svg> não captura ponteiro; só as áreas de clique do modo Editar (CSS).
+  // O SVG e suas terminações nunca capturam ponteiros.
   camadaArestas.style.pointerEvents = "none";
 
   const camadaNos = documento.createElement("div");
@@ -107,6 +107,11 @@ export function criarGrafo({
   tela.className = "grafo__tela";
   Object.assign(tela.style, { position: "absolute", inset: "0", pointerEvents: "none" });
 
+  const avisoRotas = documento.createElement("div");
+  avisoRotas.className = "grafo__aviso-rotas";
+  avisoRotas.setAttribute("role","status");
+  avisoRotas.style.display = "none";
+  tela.appendChild(avisoRotas);
   // touch-action é interseção dos ancestrais. Isolamos o canvas interativo
   // para que o popover irmão possa rolar nativamente com um dedo.
   const superficie = documento.createElement("div");
@@ -128,7 +133,7 @@ export function criarGrafo({
   const chaveLayout = grade => grade && JSON.stringify([grade.grade, ...Object.entries(grade.disciplinas)
     .filter(([,d]) => d.view?.noGrafo && Number.isFinite(d.view.x) && Number.isFinite(d.view.y))
     .sort(([a],[b]) => a<b?-1:a>b?1:0).map(([c,d])=>[c,d.view.x,d.view.y])]);
-  let rotas = new Map();
+  let rotas = new Map(), assinaturaRotas = null, anteriorRapido = false;
   let pendente = null; // id do quadro agendado
   let desenhando = false;
   const ouvintesViewport = [];
@@ -240,24 +245,23 @@ export function criarGrafo({
     }
     for (const [codigo, entrada] of nos) {
       const el = entrada.partes.raiz;
-      if (recomendadas.has(codigo)) el.classList.add("no--recomendada");
-      else el.classList.remove("no--recomendada");
+      if (recomendadas.has(codigo)) { el.classList.add("no--recomendada"); el.setAttribute("aria-label", modelos.get(codigo)?.nome + ": Recomendada para o próximo período"); }
+      else { el.classList.remove("no--recomendada"); el.removeAttribute?.("aria-label"); }
     }
     assinaturasNos = assinaturas;
     return modelos;
   }
 
   function desenharArestas(grade, modelos) {
-    let novasRotas = new Map();
-    if (grade) {
-      try {
-        novasRotas = calcularRotas(grade);
-      } catch (erro) {
-        // Sem rotas o grafo ainda mostra os nós; o erro vai para o console.
-        janela.console?.error?.(erro);
-      }
+    const chave = assinaturaGeometria(grade), rapido = Boolean(estado.emGesto);
+    if (chave !== assinaturaRotas || (anteriorRapido && !rapido)) {
+      rotas = grade ? calcularRotas(grade,{rapido,anterioresValidas:rapido?rotas:null}) : new Map();
+      assinaturaRotas = chave; anteriorRapido = rapido;
+      const falhas = [...(rotas.indisponiveis ?? [])];
+      avisoRotas.style.display = falhas.length ? "block" : "none";
+      avisoRotas.textContent = falhas.length ? "Ligações sem caminho: " +
+        falhas.map(([c,m])=>c+" ("+m+")").join("; ") + ". Afaste as disciplinas se estiverem sobrepostas." : "";
     }
-    rotas = novasRotas;
     const corDoFilho = (rota) => modelos.get(rota.filho)?.cor ?? corPadrao(rota.filho);
     const assinaturas = new Map();
     for (const rota of rotas.values()) assinaturas.set(rota.chave, assinaturaDaRota(rota, corDoFilho(rota)));
@@ -371,11 +375,6 @@ export function criarGrafo({
     if (dentro(ferramentas, alvo) || dentro(tela, alvo)) return null;
     const no = alvo.closest?.('[data-ui="no"]');
     if (no && dentro(camadaNos, no)) return { tipo: "no", codigo: no.getAttribute("data-codigo") };
-    const area = alvo.closest?.(".aresta__area");
-    if (area && dentro(camadaArestas, area)) {
-      const g = area.parentNode;
-      return { tipo: "aresta", filho: g.getAttribute("data-filho"), mae: g.getAttribute("data-mae") };
-    }
     return { tipo: "fundo" };
   }
 
@@ -398,19 +397,18 @@ export function criarGrafo({
     aoPinca: (a0, b0, a1, b1) => definirViewport(pincar(vp, a0, b0, a1, b1)),
     aoClicar: (alvo, ev) => {
       if (alvo?.tipo === "no") chamarModo("aoClicarNo", alvo.codigo, ev);
-      // Aresta que o modo não assumiu vale como fundo: o usuário clicou no vazio.
+      // Arestas são indistinguíveis do fundo para interação.
       else chamarModo("aoClicarFundo", ev);
     },
     aoPressionarModo: (alvo, ev) => {
       if (alvo.tipo === "no") return chamarModo("aoPressionarNo", ev, alvo.codigo) === true;
-      if (alvo.tipo === "aresta") return chamarModo("aoPressionarAresta", ev, alvo.filho, alvo.mae) === true;
       return false;
     },
   });
 
   function aoPressionar(ev) {
     // Só o botão principal (esquerdo, toque, caneta). O secundário é do Editar
-    // (quinas) e da casca (alça do menu): aqui seria pan sem querer.
+    // e da casca (alça do menu): aqui seria pan sem querer.
     if (ev.button !== 0) return;
     const alvo = alvoDoEvento(ev);
     if (alvo === null) return;
@@ -509,7 +507,13 @@ export function criarGrafo({
       }
       // Sem nó posicionado, `limitesDosCentros` dá `null` e o ajuste volta ao
       // viewport inicial (grade vazia nunca vira NaN).
-      definirViewport(ajustarATela(limitesDosCentros(centros, LADO_NO), { ...tamanho(), margemInferior }));
+      sincronizar();
+      const limites = limitesDosCentros(centros, LADO_NO);
+      if (limites) for (const r of rotas.values()) for (const [x,y] of r.pontos) {
+        limites.x0=Math.min(limites.x0,x);limites.x1=Math.max(limites.x1,x);
+        limites.y0=Math.min(limites.y0,y);limites.y1=Math.max(limites.y1,y);
+      }
+      definirViewport(ajustarATela(limites, { ...tamanho(), margemInferior }));
     },
 
     centralizarEm(p) {
@@ -549,9 +553,9 @@ export function criarGrafo({
       if (plano) {
         const grupos = new Map(), pendentes = new Set(plano.naoPlanejadas);
         for (const [codigo,d] of Object.entries(grade.disciplinas)) {
-          if (!d.view?.noGrafo) continue;
+          if (!d.view?.noGrafo || d.student?.concluida || d.tipo !== "obrigatoria" || !plano.colunas.has(codigo)) continue;
           const c = plano.colunas.get(codigo);
-          const texto = c===0?"Concluídas":pendentes.has(codigo)?"Sem previsão":`Período futuro ${c}`;
+          const texto = pendentes.has(codigo)?"Sem previsão":`Período futuro ${c}`;
           const anterior = grupos.get(c);
           grupos.set(c,{x:d.view.x,y:Math.min(anterior?.y??Infinity,d.view.y),texto});
         }
@@ -570,8 +574,9 @@ export function criarGrafo({
       recomendadas = new Set(codigos ?? []);
       sincronizar();
       for (const [codigo, entrada] of nos) {
-        if (recomendadas.has(codigo)) entrada.partes.raiz.classList.add("no--recomendada");
-        else entrada.partes.raiz.classList.remove("no--recomendada");
+        const el = entrada.partes.raiz;
+        if (recomendadas.has(codigo)) { el.classList.add("no--recomendada"); el.setAttribute("aria-label", (estado.grade?.disciplinas[codigo]?.nome??codigo) + ": Recomendada para o próximo período"); }
+        else { el.classList.remove("no--recomendada"); el.removeAttribute?.("aria-label"); }
       }
     },
 

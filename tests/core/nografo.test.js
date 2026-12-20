@@ -1,3 +1,4 @@
+import { completarArestas as normalizarArestas } from "../../js/core/rota.js";
 // Testes do contrato de presença no grafo. A geometria, paleta e roteamento
 // são simulados: aqui verificamos a orquestração, não repetimos seus testes.
 import { test } from "node:test";
@@ -272,7 +273,8 @@ test("round-trip real da grade após adicionar, remover e readicionar", () => {
     assert.deepEqual(r.fatais, []);
     assert.deepEqual(r.descartes, []);
     assert.equal(r.studentDescartado, false);
-    assert.deepEqual(r.grade, g);
+    const normalizada=structuredClone(g); normalizarArestas(normalizada);
+    assert.deepEqual(r.grade, normalizada);
   }
   const p = { x: 8, y: -10 };
   adicionarAoGrafo(g, B, p, dependencias(g, B, p));

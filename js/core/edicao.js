@@ -69,8 +69,7 @@ function exigirPonto(ponto) {
   }
 }
 
-// Move só o centro. As quinas manuais, em coordenadas de mundo, permanecem
-// fixas, enquanto o roteador recalcula os trechos automáticos.
+// Move só o centro; a geometria das arestas é derivada.
 export function moverNo(grade, codigo, ponto) {
   const d = disciplina(grade, codigo);
   exigirPonto(ponto);
@@ -99,30 +98,8 @@ export function dependentesDesenhados(grade, codigo) {
   });
 }
 
-// As alças têm alvo quadrado em pixels de tela, não em unidades de mundo.
-// Identifica TODOS os contatos atingidos, inclusive com centros coincidentes,
-// para que a ordem de empilhamento do DOM não decida qual aresta será editada.
-export function contatosNoAlvo(contatos, ponto, zoom, tamanho = 44) {
-  const raio = tamanho / 2;
-  return contatos.filter((c) =>
-    Math.abs(c.x - ponto.x) * zoom <= raio &&
-    Math.abs(c.y - ponto.y) * zoom <= raio);
-}
-
-// A distribuição é uma transformação global em torno de (0,0). As quinas
-// manuais de arestas desenhadas sofrem a mesma transformação; faces e quinas
-// automáticas permanecem intactas. Metadados ocultos não participam da ação.
+// A distribuição transforma apenas as posições.
 export function aplicarDistribuicao(grade, { fator, posicoes }) {
   if (fator === 1) return;
   for (const [codigo, ponto] of posicoes) moverNo(grade, codigo, ponto);
-  for (const codigo of posicoes.keys()) {
-    for (const [mae, aresta] of Object.entries(grade.disciplinas[codigo].view.arestas ?? {})) {
-      if (!posicoes.has(mae) || !Array.isArray(aresta.quinas)) continue;
-      aresta.quinas = aresta.quinas.map(([x, y]) => {
-        const ponto = { x: x * fator, y: y * fator };
-        exigirPonto(ponto);
-        return [ponto.x, ponto.y];
-      });
-    }
-  }
 }

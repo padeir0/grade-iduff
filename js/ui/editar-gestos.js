@@ -1,10 +1,9 @@
 // Captura num elemento estável: ao redesenhar a grade, as alças antigas
 // são destruídas, mas a sessão de arrasto e seu ponteiro sobrevivem.
-import { criarToqueLongo, passouDoLimiar } from "../core/gestos.js";
+import { passouDoLimiar } from "../core/gestos.js";
 import { erroMensagem } from "./editar-dom.js";
 
-// Uma sessão por vez, com abertura tardia de histórico (exceto criação de
-// quina, que precisa aparecer no pointerdown). Cancelamento restaura a grade.
+// Uma sessão por vez, com abertura tardia de histórico. Cancelar restaura a grade.
 export function criarGestosEdicao(app) {
   const { grafo, estado } = app;
   const raiz = grafo.elemento;
@@ -16,7 +15,6 @@ export function criarGestosEdicao(app) {
   const disponivel = () => !sessao && toques.size < 2 && estado.grade !== null;
 
   function liberar(s) {
-    s.longo?.cancelar();
     sessao = null;
     if (raiz.hasPointerCapture(s.id)) raiz.releasePointerCapture(s.id);
     s.op.aoEncerrar?.();
@@ -50,11 +48,9 @@ export function criarGestosEdicao(app) {
     const s = sessao;
     if (!s || ev.pointerId !== s.id) return;
     if (!s.arrastou) {
-      s.longo?.mover(ev.clientX, ev.clientY);
       s.arrastou = passouDoLimiar(s.x, s.y, ev.clientX, ev.clientY);
       if (!s.arrastou) return;
-      s.longo?.cancelar();
-    }
+      }
     if (s.ultimoX === ev.clientX && s.ultimoY === ev.clientY) return;
     s.ultimoX = ev.clientX;
     s.ultimoY = ev.clientY;
@@ -107,23 +103,7 @@ export function criarGestosEdicao(app) {
       sessao = s;
       try {
         raiz.setPointerCapture(s.id);
-        if (op.preparar) atualizar(s, op.preparar);
-        if (ev.pointerType === "touch" && op.secundario) {
-          s.longo = criarToqueLongo({ aoDisparar() {
-            if (sessao !== s) return;
-            // Nunca se remove durante um gesto de movimento.
-            cancelar();
-            try { op.secundario(); } catch (erro) { falhou(erro); }
-          } });
-          s.longo.iniciar(s.x, s.y);
-        }
       } catch (erro) { falhou(erro); }
-      return true;
-    },
-    secundario(ev, acao) {
-      if (!disponivel() || ev.button !== 2) return false;
-      ev.preventDefault();
-      try { acao(); } catch (erro) { falhou(erro); }
       return true;
     },
     ativar() {

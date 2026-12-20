@@ -83,9 +83,14 @@ export function criarPainelPlanejamento(app, adicionarAoCentro) {
     }
     resultado = recomendar(g, ls.mapa.get(1) ?? ls.n);
     grafo.definirRecomendadas(resultado.selecao);
-    resumo.append(elemento("h3", "", "◆ Próximo período recomendado"),
+    resumo.append(elemento("h3", "", "Próximo período recomendado"),
       elemento("p", "", `${resultado.total}/${resultado.limite} h · ${resultado.saldo} h restantes`));
-    if (!resultado.selecao.size) resumo.append(elemento("p", "", "Nenhuma disciplina disponível cabe no limite."));
+    if (!resultado.selecao.size) {
+      const pendentes = Object.values(g.disciplinas).some(d=>d.tipo==="obrigatoria"&&!d.student?.concluida);
+      const disponivel = [...resultado.disponiveis].some(c=>g.disciplinas[c].tipo==="obrigatoria");
+      resumo.append(elemento("p", "", !pendentes ? "Todas as obrigatórias estão concluídas." :
+        !disponivel ? "Nenhuma obrigatória disponível." : "Nenhuma obrigatória disponível cabe no limite com os co-requisitos."));
+    }
     else {
       const ul = elemento("ul", "ed-lista-planejamento");
       for (const c of resultado.selecao) {
@@ -109,7 +114,7 @@ export function criarPainelPlanejamento(app, adicionarAoCentro) {
       if (!listaPrevisao.open || corpo.childNodes.length) return;
       const p = obterPlano();
       if (!p) return;
-      corpo.append(elemento("p", "", "Simulação de todos os códigos da grade, inclusive optativas fora do grafo; não é cálculo de integralização."));
+      corpo.append(elemento("p", "", "Somente obrigatórias são previstas. Optativas e eletivas devem ser escolhidas manualmente."));
       for (const t of p.periodos) {
         corpo.append(elemento("h4", "", `Período futuro ${t.periodo} · ${t.total}/${t.limite} h`));
         const ul = elemento("ul", "");

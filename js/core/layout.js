@@ -1,55 +1,7 @@
-// core/layout.js
-// Layout automático do grafo: uma coluna por período e `y` por simulação
-// (spec §5.7). Também acha um lugar livre para um nó que entra no grafo.
-//
-// ES module sem DOM e sem APIs de Node. Importa só `layout-isotonica.js`.
-//
-// Por que tudo é puro: quem chama (preparar, Reorganizar, Optativas) grava o
-// resultado no rascunho do estado, dentro de UMA entrada de histórico. Se estas
-// funções mutassem a grade, o desfazer não saberia o que voltar.
-//
-// Por que `lado` e `stub` chegam por parâmetro e não são importados: o módulo
-// de rotas é de outra trilha e quem define `LADO_NO` e `STUB` é ele. Receber os
-// valores deixa o layout testável sozinho e impossível de ficar fora de sincronia
-// com o desenho (o que a UI passar aqui é o que ela desenha).
-//
-// Entrada tolerante (D24c): a grade que chega deveria estar "preparada", mas
-// estas funções também rodam durante a preparação, sobre a saída crua do
-// `validarGrade`. Então `view`, `noGrafo`, `x` ou `y` ausentes valem o padrão da
-// spec (obrigatória no grafo, optativa e eletiva fora; posição só vale com `x` e
-// `y` finitos, os dois), sem lançar erro e sem gravar nada.
-//
-// ---------- Como o layout decide ----------
-//
-// 1. COLUNA. Período p >= 1 vai para a coluna p - 1, e o `x` dela depende só do
-//    número da coluna. Coluna de período vazio continua existindo: assim o `x`
-//    de um período não muda quando nós entram ou saem dele.
-//    Nó sem período numerado (período 0: optativa e eletiva trazidas ao grafo)
-//    vai para a coluna logo à direita do seu último pré-requisito desenhado, e
-//    na mesma coluna de um co-requisito desenhado. Sem nenhum dos dois, vai para
-//    a primeira coluna depois da última (decisão T02-D5).
-// 2. `y`. Dentro de cada coluna a ordem é a do JSON e nunca muda. Em cada passo,
-//    cada nó quer ficar no baricentro dos vizinhos (pré, filhos e co, todos com o
-//    mesmo peso); o desejo é amortecido, levemente puxado para y = 0 e depois
-//    projetado no que cabe (sem sobreposição, com folga) pelo solver exato de
-//    `layout-isotonica.js`. As colunas são varridas da esquerda para a direita e
-//    da direita para a esquerda, alternando, até o movimento cair abaixo do
-//    limiar ou acabarem as iterações.
-// 3. CO. Co-requisitos na mesma coluna formam um bloco: ficam em posições
-//    consecutivas, para a aresta tracejada ser curta. O bloco anda junto, rígido.
-//    Por que rígido e não só uma atração extra: a spec exige (e testa) que os
-//    pares fiquem adjacentes, e uma força suave não garante isso quando outros nós
-//    competem pelo espaço. Co entre colunas diferentes é um vizinho comum.
-// 4. FIXOS. Nó que já tem posição não se move (`posicionar`): atrai os vizinhos
-//    novos e é obstáculo para os da sua coluna. Os novos de uma coluna usam o `x`
-//    dos fixos dessa coluna (a mediana), para não criar uma coluna paralela
-//    torta ao lado de uma importada.
-//
-// A qualidade "bonita" (menos cruzamentos, ordem dentro da coluna) fica para
-// depois (spec §11); aqui o compromisso é: sem sobreposição, determinístico e
-// razoável.
-
+// Layout hierárquico de camadas curriculares; ordenação ordinal e compactação.
 import { isotonicaComFixos } from "./layout-isotonica.js";
+import { calcularRotas, LADO_NO, STUB } from "./rota.js";
+import { medirDesenho } from "./metricas-desenho.js";
 
 // ---------- constantes ----------
 
@@ -84,26 +36,9 @@ export function encaixarColuna(x, opcoes) {
 // livre.
 export const FOLGA_NOS_STUBS = 2;
 
-// Máximo de varreduras (cada uma passa por todas as colunas). O movimento cai
-// de forma monótona e lenta (cerca de 3% por varredura nas grades de exemplo: as
-// quatro pararam entre 50 e 210), então o teto fica folgado; ele só impede laço
-// longo se o limiar nunca for atingido.
-export const ITERACOES_MAX = 500;
-
-// A simulação para quando nenhum bloco se mexeu mais do que isto (unidades de
-// mundo) numa varredura inteira. 0,01 é invisível na tela.
-export const LIMIAR_PARADA = 0.01;
-
-// Fração do caminho até o alvo que o bloco percorre a cada varredura. Menos que
-// 1 evita que dois blocos que se atraem troquem de lugar a cada passo.
-export const AMORTECIMENTO = 0.5;
-
-// Peso da "leve centralização em y = 0": o alvo vira
-// (1 - PESO) · baricentro + PESO · 0. Pequeno para não vencer a atração.
-export const PESO_CENTRALIZACAO = 0.05;
-
-// Casas decimais da saída: `JSON.stringify` de 123.456789012 não é bonito.
-export const CASAS_DECIMAIS = 2;
+// Limites fixos da heurística (não há simulação de posições).
+export const PARES_VARREDURAS = 6;
+const PASSES_TROCAS = 2;
 
 // Compatibilidade quando o chamador não fornece stub: 0,25 do lado.
 export const FOLGA_LIVRE_FRACAO = 0.25;
@@ -369,234 +304,211 @@ function procurarLivre(ocupados, ponto, lado, folga) {
   return { x: maisADireita + limite, y: ponto.y };
 }
 
-const arredondar = (v) => {
-  const f = 10 ** CASAS_DECIMAIS;
-  return Math.round(v * f) / f + 0; // "+ 0" troca -0 por 0
-};
+// ---------- ordenação hierárquica ----------
 
-// ---------- o layout em si ----------
-
-// `reorganizando`: todos os nós desenhados são livres, e as posições atuais
-// são ignoradas. Senão só os sem posição são livres e os demais são fixos.
-function calcular(grade, opcoes, reorganizando, funcao) {
-  exigirGrade(grade, funcao);
-  const lado = exigirMedida(opcoes, "lado", funcao);
-  const stub = exigirMedida(opcoes, "stub", funcao);
-
-  const nos = lerNos(grade);
-  const livres = [];
-  nos.forEach((no, i) => {
-    if (reorganizando || !no.posicionado) livres.push(i);
-  });
-  const resultado = new Map();
-  if (livres.length === 0) return resultado;
-
-  const folga = FOLGA_NOS_STUBS * stub;
-  const passoVertical = lado + folga;
-  const passoHorizontal = passoColunas(opcoes);
-  const incremental = opcoes.algoritmo === "incremental";
-
-  const indice = new Map(nos.map((no, i) => [no.codigo, i]));
-  const vizinhos = montarVizinhos(nos, indice);
-  // Colunas de previsão são apresentação, não o período curricular.
-  const colunaDe = opcoes.colunasPorCodigo === undefined
-    ? calcularColunas(nos, indice, grade)
-    : nos.map(({ codigo }) => {
-      const c = opcoes.colunasPorCodigo.get(codigo);
-      if (!Number.isSafeInteger(c) || c < 0) throw new RangeError("Coluna planejada inválida.");
-      return c;
+// Custo lexicográfico: inversões entre segmentos de camadas vizinhas,
+// desnível ordinal normalizado e distância entre vizinhos da mesma camada.
+function ordenacao(camadas, segmentos, adjacencias) {
+  const ranks = () => {
+    const r = new Map();
+    camadas.forEach((cs, i) => {
+      let k = 0;
+      cs.forEach(b => b.membros.forEach(v => r.set(v, { i, k: k++ })));
     });
-  const ehLivre = new Array(nos.length).fill(false);
-  for (const i of livres) ehLivre[i] = true;
-  const fixos = [];
-  nos.forEach((no, i) => {
-    if (!ehLivre[i]) fixos.push(i);
-  });
-
-  // `x` de cada coluna: mediana dos fixos dela (lado inferior, para devolver um
-  // `x` que existe) ou a fórmula.
-  const xsFixos = new Map();
-  for (const i of fixos) {
-    if (!xsFixos.has(colunaDe[i])) xsFixos.set(colunaDe[i], []);
-    xsFixos.get(colunaDe[i]).push(nos[i].x);
-  }
-  const xDaColuna = (c) => {
-    const xs = xsFixos.get(c);
-    if (xs === undefined) return ORIGEM_COLUNAS + c * passoHorizontal;
-    const ordenados = [...xs].sort((a, b) => a - b);
-    return ordenados[(ordenados.length - 1) >> 1];
+    return r;
   };
-
-  // Blocos: nós livres da mesma coluna ligados por `co` (união-busca).
-  const raiz = nos.map((_, i) => i);
-  const achar = (i) => {
-    while (raiz[i] !== i) {
-      raiz[i] = raiz[raiz[i]];
-      i = raiz[i];
-    }
-    return i;
-  };
-  for (const i of livres) {
-    for (const codigo of lista(nos[i].d.co)) {
-      const j = indice.get(codigo);
-      if (j === undefined || !ehLivre[j] || j === i || colunaDe[j] !== colunaDe[i]) continue;
-      const a = achar(i);
-      const b = achar(j);
-      if (a !== b) raiz[Math.max(a, b)] = Math.min(a, b);
-    }
-  }
-
-  const blocoDe = new Array(nos.length).fill(null);
-  const colunas = new Map(); // índice da coluna -> { x, blocos, obstaculos, vaos }
-  const blocosPorRaiz = new Map();
-  for (const i of livres) {
-    const r = achar(i);
-    let bloco = blocosPorRaiz.get(r);
-    if (bloco === undefined) {
-      bloco = { coluna: colunaDe[i], membros: [] };
-      blocosPorRaiz.set(r, bloco);
-      if (!colunas.has(bloco.coluna)) {
-        const x = xDaColuna(bloco.coluna);
-        // Fixos de qualquer coluna que invadem a faixa horizontal desta são
-        // obstáculos (ex.: nó importado em x arbitrário).
-        // Fixos com o mesmo `y` repetem o obstáculo; não precisa deduplicar: o
-        // vão entre dois iguais tem capacidade negativa e não recebe ninguém.
-        const obstaculos = fixos
-          .filter((f) => Math.abs(nos[f].x - x) < lado + folga)
-          .map((f) => nos[f].y)
-          .sort((a, b) => a - b);
-        colunas.set(bloco.coluna, { x, blocos: [], obstaculos, vaos: null });
-      }
-      colunas.get(bloco.coluna).blocos.push(bloco);
-    }
-    bloco.membros.push(i);
-    blocoDe[i] = bloco;
-  }
-
-  const nosY = nos.map((no) => no.y); // fixos têm y; livres recebem abaixo
-  const aplicar = (bloco) => {
-    bloco.membros.forEach((i, k) => {
-      nosY[i] = bloco.centro + bloco.deslocamentos[k];
-    });
-  };
-
-  // Posição inicial: cada coluna empilhada na ordem do JSON, centrada em 0.
-  for (const coluna of colunas.values()) {
-    let total = 0;
-    for (const bloco of coluna.blocos) {
-      bloco.tamanho = bloco.membros.length;
-      bloco.peso = bloco.tamanho;
-      bloco.deslocamentos = bloco.membros.map((_, k) => (k - (bloco.tamanho - 1) / 2) * passoVertical);
-      total += bloco.tamanho * passoVertical;
-    }
-    let cursor = -total / 2;
-    for (const bloco of coluna.blocos) {
-      bloco.centro = cursor + (bloco.tamanho * passoVertical) / 2;
-      cursor += bloco.tamanho * passoVertical;
-      aplicar(bloco);
-    }
-  }
-
-  // Onde o bloco quer ficar: o centro que põe cada um dos seus nós no baricentro
-  // dos vizinhos de fora do bloco (os de dentro andam junto com ele). Sem
-  // vizinhos, o desejo é o centro do mundo.
-  const desejoDoBloco = (bloco) => {
-    let soma = 0;
-    let quantos = 0;
-    bloco.membros.forEach((i, k) => {
-      let s = 0;
-      let q = 0;
-      for (const j of vizinhos[i]) {
-        if (blocoDe[j] === bloco) continue;
-        // Fixos são âncoras mesmo se pertencerem a uma coluna futura.
-        // Nós livres futuros ainda não foram simulados e não atraem esta coluna.
-        if (incremental && ehLivre[j] && colunaDe[j] > bloco.coluna) continue;
-        s += nosY[j];
-        q++;
-      }
-      if (q > 0) {
-        soma += s / q - bloco.deslocamentos[k];
-        quantos++;
-      }
-    });
-    return quantos > 0 ? (1 - PESO_CENTRALIZACAO) * (soma / quantos) : 0;
-  };
-
-  const alvosDaColuna = (coluna, amortecer) =>
-    coluna.blocos.map((bloco) => {
-      const desejo = desejoDoBloco(bloco);
-      return amortecer ? bloco.centro + AMORTECIMENTO * (desejo - bloco.centro) : desejo;
-    });
-
-  const atribuir = (coluna) => {
-    coluna.vaos = coluna.obstaculos.length === 0
-      ? coluna.blocos.map(() => 0)
-      : atribuirVaos(coluna.blocos, alvosDaColuna(coluna, false), coluna.obstaculos, passoVertical);
-  };
-  const simularColuna = (coluna, alvos) => {
-    const centros = resolverColuna(coluna, alvos, passoVertical);
-    let movimento = 0;
-    coluna.blocos.forEach((bloco, b) => {
-      movimento = Math.max(movimento, Math.abs(centros[b] - bloco.centro));
-      bloco.centro = centros[b];
-      aplicar(bloco);
-    });
-    return movimento;
-  };
-  const ordemColunas = [...colunas.keys()].sort((a, b) => a - b);
-  if (incremental) {
-    const resolvidos = [];
-    // A primeira coluna livre parte da disposição inicial. Se houver âncoras,
-    // também precisa respeitá-las. As seguintes só veem vizinhos já fixados
-    // (ou da própria coluna) e nunca alteram uma coluna anterior.
-    for (const c of ordemColunas) {
-      const coluna = colunas.get(c);
-      coluna.obstaculos.push(...resolvidos
-        .filter((p) => Math.abs(p.x - coluna.x) < lado + folga)
-        .map((p) => p.y));
-      coluna.obstaculos.sort((a, b) => a - b);
-      const primeira = c === ordemColunas[0] && fixos.length === 0;
-      atribuir(coluna);
-      if (!primeira) {
-        for (let i = 0; i < ITERACOES_MAX; i++) {
-          if (simularColuna(coluna, alvosDaColuna(coluna, true)) < LIMIAR_PARADA) break;
+  const custo = (r, indices) => {
+    let cruz = 0, distancia = 0;
+    for (const i of indices) {
+      const seg = segmentos[i] ?? [];
+      for (let j = 0; j < seg.length; j++) {
+        const [a,b] = seg[j], ra = r.get(a).k, rb = r.get(b).k;
+        distancia += Math.abs(ra-rb);
+        for (let k = 0; k < j; k++) {
+          const [c,d] = seg[k];
+          if ((ra-r.get(c).k)*(rb-r.get(d).k)<0) cruz++;
         }
       }
-      for (const bloco of coluna.blocos) for (const i of bloco.membros) {
-        resolvidos.push({ x: coluna.x, y: nosY[i] });
-      }
     }
-  } else {
-    for (const coluna of colunas.values()) atribuir(coluna);
-    // Varreduras alternadas, esquerda -> direita e direita -> esquerda.
-    for (let iteracao = 0; iteracao < ITERACOES_MAX; iteracao++) {
-      const ordem = iteracao % 2 === 0 ? ordemColunas : [...ordemColunas].reverse();
-      let movimento = 0;
-      for (const c of ordem) {
-        const coluna = colunas.get(c);
-        movimento = Math.max(movimento, simularColuna(coluna, alvosDaColuna(coluna, true)));
-      }
-      if (movimento < LIMIAR_PARADA) break;
+    for (const [a,b] of adjacencias) {
+      const ra = r.get(a), rb = r.get(b);
+      if (ra.i === rb.i && (indices.includes(ra.i) || indices.includes(ra.i-1)))
+        distancia += Math.abs(ra.k-rb.k);
     }
+    return [cruz, distancia];
+  };
+  const melhorQue = (a,b) => a[0]<b[0] || (a[0]===b[0] && a[1]<b[1]);
+  const todas = camadas.map((_,i)=>i);
+  let melhor = camadas.map(c=>[...c]), valor = custo(ranks(),todas);
+  for (let ciclo=0; ciclo<PARES_VARREDURAS; ciclo++) {
+    let ganhou=false;
+    for (const sentido of [1,-1]) {
+      for (const i of sentido===1?todas:[...todas].reverse()) {
+        const c=camadas[i], r=ranks(), seg=segmentos[sentido===1?i-1:i]??[];
+        const viz=new Map();
+        for(const [a,b] of seg) {
+          const v=sentido===1?b:a, outro=sentido===1?a:b;
+          if(!viz.has(v)) viz.set(v,[]);
+          viz.get(v).push(r.get(outro).k);
+        }
+        const alvos=new Map(c.map((bloco,j)=>{
+          const ks=bloco.membros.flatMap(v=>viz.get(v)??[]);
+          const atual=bloco.membros.reduce((s,v)=>s+r.get(v).k,0)/bloco.membros.length;
+          return [bloco, { j, k: bloco.fixo || !ks.length ? atual : ks.reduce((s,k)=>s+k,0)/ks.length }];
+        }));
+        c.sort((a,b)=>alvos.get(a).k-alvos.get(b).k||alvos.get(a).j-alvos.get(b).j);
+        const rr=ranks();
+        const incidentes=new Map();
+        for(const [s,t] of [...(segmentos[i-1]??[]),...(segmentos[i]??[])]){
+          const v=rr.get(s).i===i?s:t, u=v===s?t:s;
+          if(!incidentes.has(v))incidentes.set(v,[]);
+          incidentes.get(v).push(u);
+        }
+        for(let p=0;p<PASSES_TROCAS;p++) {
+          for(let j=0;j<c.length-1;j++) {
+            const A=c[j],B=c[j+1];
+            if(A.fixo&&B.fixo)continue;
+            let delta=0;
+            // Apenas pares de segmentos dessas duas unidades podem inverter.
+            for(const v of A.membros)for(const w of B.membros)
+              for(const t of incidentes.get(v)??[])for(const u of incidentes.get(w)??[]){
+                if(rr.get(t).i!==rr.get(u).i)continue;
+                delta+=Math.sign(rr.get(u).k-rr.get(t).k);
+              }
+            if(delta>=0)continue;
+            [c[j],c[j+1]]=[B,A];
+            for(const v of A.membros)rr.get(v).k+=B.membros.length;
+            for(const w of B.membros)rr.get(w).k-=A.membros.length;
+          }
+        }
+      }
+      const atual=custo(ranks(),todas);
+      if(melhorQue(atual,valor)){valor=atual;melhor=camadas.map(c=>[...c]);ganhou=true;}
+    }
+    if(!ganhou)break;
   }
+  return melhor;
+}
 
-  // Rede de segurança: com fixos em posições arbitrárias, uma coluna nova pode
-  // ficar a menos de `lado` de um nó que não era obstáculo dela. Nada se
-  // sobrepõe na saída: quem ainda bate em algo já colocado vai para o ponto livre
-  // mais próximo. Em `posicionar` sem fixos esquisitos nunca age.
-  const colocados = fixos.map((i) => ({ x: nos[i].x, y: nos[i].y }));
-  for (const i of livres) {
-    let ponto = { x: arredondar(xDaColuna(colunaDe[i])), y: arredondar(nosY[i]) };
-    const bate = colocados.some(
-      (o) => Math.abs(o.x - ponto.x) < lado && Math.abs(o.y - ponto.y) < lado,
-    );
-    if (bate) {
-      const livre = procurarLivre(colocados, ponto, lado, folga);
-      ponto = { x: arredondar(livre.x), y: arredondar(livre.y) };
+function calcular(grade, opcoes, reorganizando, funcao) {
+  exigirGrade(grade, funcao);
+  const lado=exigirMedida(opcoes,"lado",funcao), stub=exigirMedida(opcoes,"stub",funcao);
+  const passo=lado+FOLGA_NOS_STUBS*stub, horizontal=passoColunas(opcoes);
+  const nos=lerNos(grade), indice=new Map(nos.map((n,i)=>[n.codigo,i]));
+  const fixo=nos.map(n=>n.posicionado&&(!reorganizando||opcoes.fixos?.has(n.codigo)));
+  const resultado=new Map();
+  if(fixo.every(Boolean))return resultado;
+  const colunas=calcularColunas(nos,indice,grade);
+  const xsFixos=new Map();
+  if(!opcoes.colunasPorCodigo) nos.forEach((n,i)=>{
+    if(fixo[i]) {
+      if(!xsFixos.has(colunas[i]))xsFixos.set(colunas[i],[]);
+      xsFixos.get(colunas[i]).push(n.x);
     }
-    colocados.push(ponto);
-    resultado.set(nos[i].codigo, ponto);
+  });
+  const xs=nos.map((n,i)=>{
+    if(fixo[i])return n.x;
+    if(opcoes.colunasPorCodigo){
+      const c=opcoes.colunasPorCodigo.get(n.codigo);
+      if(!Number.isSafeInteger(c)||c<0)throw new RangeError("Coluna planejada inválida.");
+      return (opcoes.origemX??ORIGEM_COLUNAS)+c*horizontal;
+    }
+    const a=xsFixos.get(colunas[i]);
+    return a?a.sort((a,b)=>a-b)[(a.length-1)>>1]:ORIGEM_COLUNAS+colunas[i]*horizontal;
+  });
+  const ativos=[...new Set(xs)].sort((a,b)=>a-b);
+  const camadaDe=xs.map(x=>ativos.indexOf(x));
+  const camadas=ativos.map(()=>[]);
+  const raiz=nos.map((_,i)=>i);
+  const achar=i=>{while(raiz[i]!==i)i=raiz[i];return i;};
+  nos.forEach((n,i)=>{
+    if(fixo[i])return;
+    for(const c of lista(n.d.co)){
+      const j=indice.get(c);
+      if(j!==undefined&&!fixo[j]&&camadaDe[i]===camadaDe[j]){
+        const a=achar(i),b=achar(j); if(a!==b)raiz[Math.max(a,b)]=Math.min(a,b);
+      }
+    }
+  });
+  const blocos=new Map();
+  nos.forEach((n,i)=>{
+    const r=achar(i);
+    if(!blocos.has(r)){
+      const b={membros:[],fixo:fixo[i],ordem:i};
+      blocos.set(r,b);camadas[camadaDe[i]].push(b);
+    }
+    blocos.get(r).membros.push(i);
+  });
+  // Âncoras na ordem espacial, móveis na ordem estável do JSON.
+  for(const c of camadas){
+    const fixas=c.filter(b=>b.fixo).sort((a,b)=>nos[a.membros[0]].y-nos[b.membros[0]].y||a.ordem-b.ordem);
+    let q=0;for(let i=0;i<c.length;i++)if(c[i].fixo)c[i]=fixas[q++];
   }
+  const segmentos=ativos.map(()=>[]), adjacencias=[], conhecidos=new Set();
+  let virtual=nos.length;
+  nos.forEach((n,i)=>{
+    for(const tipo of ["pre","co"])for(const c of lista(n.d[tipo])){
+      const j=indice.get(c);if(j===undefined||i===j)continue;
+      const chave=tipo==="co"?[tipo,Math.min(i,j),Math.max(i,j)].join(":"):[tipo,i,j].join(":");
+      if(conhecidos.has(chave))continue;conhecidos.add(chave);
+      adjacencias.push([i,j]);
+      let a=i,b=j;
+      if(camadaDe[a]>camadaDe[b])[a,b]=[b,a];
+      let anterior=a;
+      for(let k=camadaDe[a];k<camadaDe[b];k++){
+        const v=k+1===camadaDe[b]?b:virtual++;
+        if(v!==b)camadas[k+1].push({membros:[v],fixo:false,ordem:v});
+        segmentos[k].push([anterior,v]);anterior=v;
+      }
+    }
+  });
+  const ordem=ordenacao(camadas,segmentos,adjacencias);
+  const ys=nos.map(n=>n.y);
+  const vizinhos=montarVizinhos(nos,indice);
+  const reais=ordem.map(c=>c.filter(b=>!b.fixo&&b.membros[0]<nos.length));
+  // Compactação inicial centrada, seguida de três passagens geométricas
+  // limitadas. Virtuais só orientam a ordem, não reservam caixas.
+  for(const c of reais){
+    const total=c.reduce((s,b)=>s+b.membros.length,0);
+    let cursor=-(total-1)*passo/2;
+    for(const b of c)for(const i of b.membros){ys[i]=cursor;cursor+=passo;}
+  }
+  const candidatas = [];
+  const compararGeometria = !fixo.some(Boolean) && lado===LADO_NO && stub===STUB && nos.length>=15 && nos.length<=60;
+  if(compararGeometria)candidatas.push([...ys]);
+  for(let p=0;p<3;p++){
+    const ocupados=nos.flatMap((n,i)=>fixo[i]?[{x:n.x,y:n.y}]:[]);
+    for(const k of (p===1?[...ativos.keys()].reverse():[...ativos.keys()])){
+      const bs=reais[k].map(b=>({...b,tamanho:b.membros.length,peso:b.membros.length}));
+      if(!bs.length)continue;
+      const x=ativos[k];
+      const obstaculos=ocupados.filter(o=>Math.abs(o.x-x)<passo).map(o=>o.y).sort((a,b)=>a-b);
+      const alvos=bs.map(b=>{
+        const valores=b.membros.flatMap((i,j)=>vizinhos[i].filter(v=>!b.membros.includes(v)).map(v=>ys[v]-(j-(b.tamanho-1)/2)*passo));
+        return valores.length?valores.reduce((s,v)=>s+v,0)/valores.length:
+          b.membros.reduce((s,i)=>s+ys[i],0)/b.tamanho;
+      });
+      const vaos=atribuirVaos(bs,alvos,obstaculos,passo);
+      const centros=resolverColuna({blocos:bs,obstaculos,vaos},alvos,passo);
+      bs.forEach((b,j)=>b.membros.forEach((i,k)=>{
+        ys[i]=centros[j]+(k-(b.tamanho-1)/2)*passo;
+        ocupados.push({x,y:ys[i]});
+      }));
+    }
+    if(compararGeometria && p===0)candidatas.push([...ys]);
+  }
+  if(compararGeometria){
+    candidatas.push([...ys]);
+    let melhor=Infinity, melhorY=ys;
+    for(const y of candidatas){
+      const g={disciplinas:Object.fromEntries(nos.map((n,i)=>[n.codigo,{...n.d,view:{noGrafo:true,x:xs[i],y:y[i]}}]))};
+      const m=medirDesenho(g,calcularRotas(g));
+      const custo=m.semCaminho*1e9+m.noAresta*1e8+m.nosSobrepostos*1e8+m.cruzamentos*1e5+m.coincidencia*2+m.quinas*24+m.comprimento;
+      if(custo<melhor){melhor=custo;melhorY=y;}
+    }
+    ys.splice(0,ys.length,...melhorY);
+  }
+  nos.forEach((n,i)=>{if(!fixo[i])resultado.set(n.codigo,{x:xs[i]+0,y:ys[i]+0});});
   return resultado;
 }
 

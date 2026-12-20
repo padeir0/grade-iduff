@@ -47,9 +47,6 @@
 .aresta--destaque-co { --cor-destaque: var(--g-destaque-co); }
 .aresta:is(.aresta--destaque-pre,.aresta--destaque-dependente,.aresta--destaque-co) :is(.aresta__linha, .aresta__porta-linha) { stroke: var(--cor-destaque); }
 .aresta:is(.aresta--destaque-pre,.aresta--destaque-dependente,.aresta--destaque-co) .aresta__seta { fill: var(--cor-destaque); }
-.aresta__area { stroke: transparent; stroke-width: 24px; vector-effect: non-scaling-stroke; pointer-events: none; }
-.grafo[data-modo="editar"] .aresta__area { pointer-events: stroke; cursor: crosshair; }
-
 /* Aviso de requisito oculto: não altera a cor acadêmica nem intercepta clique. */
 .no__cabecalho { display: flex; align-items: center; gap: 5px; position: relative; z-index: 1; }
 .no__aviso { display: none; color: #000; background: #ffdc65; border: 1px solid #222;
@@ -57,21 +54,13 @@
 .no--pre-oculto .no__aviso { display: inline-block; }
 
 /* Proposta derivada, independente de cor, conclusão e seleção do nó. */
-.no--recomendada::after {
-  content: "◆";
-  position: absolute;
-  top: 3px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: #fff;
-  color: #164e29;
-  border: 1px solid #164e29;
-  line-height: 1;
-  font-size: 14px;
-  padding: 2px;
-  pointer-events: none;
-  z-index: 1;
+.no.no--recomendada {
+  border-color: #27c447;
+  border-style: solid;
+  box-shadow: inset 0 0 0 2px #27c447, inset 0 0 0 3px #164e29;
 }
+.g-legenda__recomendada { display: inline-block; flex: none; width: 24px; height: 24px; background: #eee; border: 4px solid #27c447; box-shadow: inset 0 0 0 1px #164e29; box-sizing: border-box; }
+.grafo__aviso-rotas { position:absolute; top: 8px; left: 8px; max-width: min(70vw,600px); max-height: 20vh; overflow:auto; background:#fff5cf; color:#222; border:1px solid #555; padding:6px; font-size:12px; }
 
 .grafo__rotulo-coluna {
   position: absolute; transform: translate(-50%, -100%);

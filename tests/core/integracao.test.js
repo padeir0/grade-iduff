@@ -7,7 +7,7 @@ import { lerEmentas, aplicarEmentas } from "../../js/core/ementas.js";
 import { prepararGrade } from "../../js/core/preparar.js";
 import { posicionar, posicaoLivre, reorganizar } from "../../js/core/layout.js";
 import { corPadrao, corDoTexto, contraste } from "../../js/core/paleta.js";
-import { calcularRotas, completarArestas, definirFace, inserirQuina, LADO_NO, STUB, MARGEM_CONTATO } from "../../js/core/rota.js";
+import { calcularRotas, completarArestas, LADO_NO, STUB, MARGEM_CONTATO } from "../../js/core/rota.js";
 import { limitesDosCentros, ajustarATela, mundoParaTela } from "../../js/core/viewport.js";
 import { criarEstado } from "../../js/core/estado.js";
 import { removerDoGrafo, adicionarAoGrafo } from "../../js/core/nografo.js";
@@ -114,14 +114,11 @@ for (const { arquivo } of JSON.parse(ler("matriz-json/index.json"))) {
     assert.deepEqual(estado.grade.disciplinas[codigo].student, g.disciplinas[codigo].student);
     estado.aplicar("Editar", r => {
       r.disciplinas[codigo].student.concluida = true;
-      const rota = calcularRotas(r).get(exemplo.chave);
-      const novaFace = rota.contatoFilho.face === "N" ? "S" : "N";
-      definirFace(r, exemplo.filho, codigo, "entrada", novaFace);
-      const p = calcularRotas(r).get(exemplo.chave).pontos;
-      inserirQuina(r, exemplo.filho, codigo, { x:(p[0][0]+p[1][0])/2, y:(p[0][1]+p[1][1])/2 });
+      r.disciplinas[codigo].view.y += 35;
+      completarArestas(r);
     });
     conferirRotas(estado.grade);
-    assert.ok(estado.grade.disciplinas[exemplo.filho].view.arestas[codigo].quinas.length);
+    assert.equal(estado.grade.disciplinas[exemplo.filho].view.arestas[codigo].quinas,null);
     estado.gravarAgora();
     const recarga = criarEstado({ adaptador, preparar });
     assert.equal(recarga.carregarSalvo().situacao, "aberta");
@@ -139,7 +136,7 @@ test("rotas ocultas importadas são preservadas sem criar novas; aviso transitiv
   const metadado={saida:"N",entrada:"S",quinas:[[12,34]]};
   g.disciplinas.B.view.arestas.A=metadado;
   completarArestas(g,{refazer:true});
-  assert.deepEqual(g.disciplinas.B.view.arestas.A,metadado);
+  assert.deepEqual(g.disciplinas.B.view.arestas.A,{saida:"N",entrada:"S",quinas:null});
   assert.deepEqual(g.disciplinas.E.view.arestas,{});
   assert.deepEqual(g.disciplinas.D.view.arestas,{});
   assert.deepEqual(dependentesDeOcultos(g),new Set(["B","C","E"]));
